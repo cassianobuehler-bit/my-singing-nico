@@ -3,6 +3,10 @@ family_photos/
 family_audio/
 *.docx
 
+# Local portable toolchains & caches
+.tools/
+.vite/
+
 # macOS
 .DS_Store
 

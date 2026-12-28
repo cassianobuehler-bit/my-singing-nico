@@ -1,0 +1,21 @@
+{
+  "name": "my-singing-nico",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An original, joyful, family-themed musical creature island game inspired by My Singing Monsters.",
+  "scripts": {
+    "dev": "vite --port 5173 --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --host 127.0.0.1",
+    "prepare-refs": "bash scripts/prepare_refs.sh"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0",
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}
