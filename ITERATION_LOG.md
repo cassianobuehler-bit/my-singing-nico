@@ -57,3 +57,20 @@ Selected clearest solo/front-facing portraits converted to `family_photos/_prepa
 - `@ui-mobile-dev`: Stop pointer/mouse/touch/wheel propagation on DOM overlays & modals; align Bakery `Bake` buttons on one baseline (`margin-top: auto`); tighten `390×844` Band Mixer top control row; polish Splash hero sizing (Nico + Frida larger & livelier).
 - `@audio-engineer`: Boost quieter `helena.m4a` (and balance `frida.m4a`/`tita.m4a`) while keeping 13-stem sum `< -1.2 dBFS` with zero clipping; polish Dance Party BPM transition & double-check `Tone.Meter` telemetry.
 - `@coordinator` (`src/config/roster.json`): Point 3 Bakery recipes to the new distinct icon filenames.
+
+### Round 2 Outcome (commit `9159228`)
+- Fixed resize camera framing (`390×844` & `844×390` now frame full island), eliminated modal-to-canvas pointer click-through, replaced giant 118px coin bubbles with sleek 62×32 golden pills, staggered 20 amphitheater pads (zero overlaps), added `cloud_1.png`/`cloud_2.png` + 3 distinct Bakery treat icons + enriched meadow/buildings, aligned Bakery `Bake` buttons, tightened `390×844` Mixer 2-row controls, enlarged Splash Nico+Frida, balanced quieter audio stems (`helena` +3.82 dB, `tita` +2.22 dB, `frida` +2.02 dB; 13-stem sum `-1.39 dBFS`, `0` clipped samples), and added smooth Dance Party warmth filter.
+- Root cause discovered during Round 2 browser QA: Round 1's Service Worker (`my-singing-nico-v1`) had cached `index.html` under `cloud_1.png`/`cloud_2.png`! Also spotted stuck `"NEXT BAR ♪"` badges behind coin pills & `"Band Castle"` label behind Nico's coin pill.
+
+## Round 3 — Surgical Fixes, Live Telemetry & Final Verdict (commits `109eb09`, `b610bbc`)
+- `@ui-mobile-dev`: Bumped `public/sw.js` to `my-singing-nico-v2` with `isHtmlContentType` cache-poison guard; added opt-in `?debug=1` live DOM telemetry overlay (`#msn-debug-telemetry`, completely absent during normal play).
+- `@audio-engineer`: Added wall-clock fallback (`barMs + 250ms`) + unified `commitQueuedChannel()` so queued creatures commit reliably within 1 bar.
+- `@gameplay-dev`: Reconciled `queuedForNextBar` against `soundEngine.getVoiceStatuses()` every `500ms`, stacked `queueBadge` 40px above `coinBubble`, moved `"Band Castle"` label above spire (`labelOffsetY: -124`), nudged Nico pad forward (`y: 526→544`).
+- **Round 3 `@quality-judge` Final Result: `VERDICT: PASS` — `94.0 / 100`** (`0` Hard Blockers, `0` console errors, `0` wrong-MIME/404s, all 5 categories `>= 92.5%` of weight):
+  - Visual Art, Family Likeness & Cutout Quality: **23.5 / 25** (94.0%)
+  - Musicality, Tone.js Sync & Audio Polish: **23.5 / 25** (94.0%)
+  - Core Gameplay Loop & Juice: **19.0 / 20** (95.0%)
+  - Mobile UX, Touch HUD, Band Mixer & PWA: **18.5 / 20** (92.5%)
+  - Technical Stability & Diagnostics: **9.5 / 10** (95.0%)
+- **Art Provenance Note:** All `13/13 <id>_idle.png` sprites + `cassiano_sing.png` (`14/14`) are genuine Nano Banana generations from `family_photos/`. The remaining `12 <id>_sing.png` poses (smooth mesh-warped from each real Nano Banana idle sprite) and `public/assets/island/` paintings can optionally be upgraded with fresh Nano Banana renders once the 5h image quota resets.
+- **Audio Caveat:** Numerical audio checks passed (`13/13` exact `35.556s`, `-1.39 dBFS` sum, `0` clipped); a quick human listen is still recommended before gifting to Nico.

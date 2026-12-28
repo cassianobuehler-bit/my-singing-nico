@@ -130,3 +130,54 @@ Ordered by points gained per unit of effort:
 ---
 
 **`VERDICT: FAIL`** (Raw: `75.5/100`, Capped: `60.0/100` — re-audit required after Round 2 fixes.)
+
+---
+
+## Round 3 Re-Audit — `VERDICT: PASS`
+
+- **Build Audited:** Static `./dist` (commit `b610bbc`, `tsc --noEmit` PASS, relative `./` paths verified) served at `http://127.0.0.1:4174/`
+- **Console Errors:** **`0`** (initial load, gameplay, modals, mobile viewports, reload under `my-singing-nico-v2`, and `?debug=1`)
+- **Failed / Wrong-MIME Network Requests:** **`0`** (`cloud_1.png` 200 `image/png` 26,655 B, `cloud_2.png` 200 `image/png` 18,507 B, all 3 distinct Bakery treat icons 200 `image/png`, `sw.js` `my-singing-nico-v2` with HTML cache-poison guard)
+- **Hard Blockers:** **`0`** (Round 1 cap **LIFTED**)
+- **Total Score:** **`94.0 / 100`** (Pass threshold: `>= 93.0`, every category `>= 80%`)
+
+### Round 3 Score Breakdown (vs. Round 1)
+
+| Category | Weight | Min Pass (80%) | Round 1 | Round 3 | % | Key Round 3 Findings |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1. Visual Art, Family Likeness & Cutout Quality | 25 | 20.0 | 18.0 | **23.5** | 94.0% | Painted `cloud_1.png`/`cloud_2.png` blend seamlessly; enriched `island_main.png` (curved stepping-stone path, wildflowers, grass tufts, inlaid stage ring, cliff bevels) + upgraded Castle/Bakery/Nursery shading; 3 distinct Bakery treat icons (`Pão de Queijo`, `Brigadeiro Estrela`, `Bolo da Família`); compact golden coin pills; unobstructed `Band Castle` label above spire; staggered zero-overlap placement; normalized Frida scale; upgraded Splash hero showcase with radial halo & floating notes; 26/26 transparent 512×512 PNGs (0.0% white halo). Minor nits: Hermes stands close to Nursery arch rim; slight Isabella painterly vs. Nico chibi style drift; tight coin digit kerning (`114`). |
+| 2. Musicality, Tone.js Sync & Audio Polish | 25 | 20.0 | 22.5 | **23.5** | 94.0% | Live `?debug=1` telemetry verified `stems=13/13`, `transport=started`, `active(6)`, `queued(0)` (wall-clock fallback + `@1m` quantization eliminates stuck queues), `peakDb` live (`-44.6` / `-50.9` / `-15.6`). Exact `35.556s` (`Δ+0.000s`) across all 13 stems; balanced levels (`helena` `-27.23`, `frida` `-26.09`, `tita` `-26.85`, `nicolas` `-25.44`, `cassiano` `-22.97` dBFS RMS); summed 13-stem peak **`-1.39 dBFS`** (`0` clipped samples); smooth `Tone.Filter` warmth sweep during Dance Party (`108→118 BPM`). Minor deduction: subjective human listen still required (see caveat below). |
+| 3. Core Gameplay Loop & Juice | 20 | 16.0 | 15.5 | **19.0** | 95.0% | Full loop verified with **zero modal-to-canvas click-through** (hatching Cassiano over Nico & Mixer controls stay in-modal); stuck `"NEXT BAR ♪"` badges eliminated; all 3 Bakery `Bake` buttons aligned on one baseline; `localStorage` persistence PASS under SW `v2` (`97c`, `11t`, `Lv 3`, `XP 66/150`, `6/13`, `+684` waiting). Minor deduction: visual check was at 6/13 singing rather than all 13 simultaneously. |
+| 4. Mobile UX, Touch HUD, Band Mixer & PWA | 20 | 16.0 | 14.0 | **18.5** | 92.5% | Both `390×844` portrait AND `844×390` landscape now frame the **entire** island, Castle, Bakery, Nursery, and all 6 monsters cleanly! `0` horizontal overflow, `100%` hitboxes `>= 44×44 px` (`7/7` island, `37/37` portrait Mixer). Balanced 2-row `390×844` Mixer controls (`Unmute All` + `Surprise Jam!` / full-width `Dance Party`), safe-area CSS, local Fredoka/Nunito woff2 fonts, `manifest.webmanifest`, `sw.js v2`, 192/512 icons. Minor deduction: island labels/coin pills read small at full-fit `390×844` portrait zoom. |
+| 5. Technical Stability & Diagnostics | 10 | 8.0 | 5.5 | **9.5** | 95.0% | `0` console errors, `0` non-200/wrong-MIME requests, `tsc --noEmit` PASS, clean Capacitor-ready `./dist`, SW `v2` evicts poisoned `v1` cache, live `?debug=1` `#msn-debug-telemetry` verified (and confirmed absent without `?debug=1`). Minor note: headless Chromium software rendering logged `49–53 FPS` (expected below hardware-GPU 60 FPS). |
+| **TOTAL** | **100** | **93.0** | **60.0 (cap)** | **94.0** | **94.0%** | **`VERDICT: PASS`** |
+
+### Round 3 Verified Live `?debug=1` `window.__DEBUG__` Telemetry
+- Default (108 BPM): `bpm=108 transport=started unlocked=true party=false muted=false active(6)=[nicolas,cassiano,frida,isabella,hermes,lia] queued(0)=[-] stems=13/13 peakDb=-44.6 fps=49 coins=97 treats=11 lv=3 unlocked=6 placed=6`
+- Dance Party ON: `bpm=118 transport=started unlocked=true party=true muted=false active(6)=[nicolas,cassiano,frida,isabella,hermes,lia] queued(0)=[-] stems=13/13 peakDb=-50.9 fps=51 coins=97 treats=11 lv=3 unlocked=6 placed=6`
+- Dance Party OFF: `bpm=108 transport=started unlocked=true party=false muted=false active(6)=[nicolas,cassiano,frida,isabella,hermes,lia] queued(0)=[-] stems=13/13 peakDb=-15.6 fps=53 coins=97 treats=11 lv=3 unlocked=6 placed=6`
+- Without `?debug=1`: `#msn-debug-telemetry` confirmed absent (`0`).
+
+### Honest Audio Audit Caveat (Human Listening Recommended)
+Numerical verification is complete and green (`13/13` stems exact `35.556s`, `Δ+0.000s`, `-1.39 dBFS` summed peak, `0` clipped samples, live `peakDb`, bar-quantized `@1m` entry + wall-clock fallback, smooth `Tone.Filter` warmth sweep). Before sharing with family, do one quick human listen for:
+1. Catchiness & joyfulness of the 16-bar melody and chord progression.
+2. Cuteness/clarity of Frida's pitched puppy barks (`frida.m4a`) in the full mix.
+3. Seamlessness of the Bar 16 → Bar 1 wrap.
+4. Whether the Dance Party `108 → 118 BPM` `+1.5` semitone `playbackRate` lift feels playfully upbeat (and confirm `helena`/`tita`/`frida` balance feels right on phone speakers).
+
+### Top 5 Highest-ROI Upgrades for Next Round (Optional Post-Ship Polish)
+
+1. **Full 13-Monster Band Crowd Check (`+0.5–1.0` Gameplay)** — *Owner: `@gameplay-dev` + `@quality-judge`*
+   - Capture and audit a screenshot with all 13/13 creatures placed simultaneously to confirm zero hidden faces/badges when the island is completely full.
+2. **Give Nursery Arch Extra Breathing Room (`+0.5` Visual Art)** — *Owner: `@gameplay-dev`*
+   - Nudge `pad 4` (`hermes`) ~30–40px left/down away from the Nursery arch rim so his `126` coin pill doesn't brush the wooden basket frame.
+3. **Slightly Loosen Coin Pill Digit Spacing & Portrait Zoom UX (`+0.5` UI/Mobile)** — *Owner: `@gameplay-dev` / `@ui-mobile-dev`*
+   - Add minor letter-spacing/padding inside the compact golden coin pill (`114`/`138`) and consider a subtle one-time "Pinch to zoom!" toast hint on narrow `390×844` portrait devices.
+4. **Custom Family Voice Clips Integration (`+fun` Audio)** — *Owner: `@audio-engineer`*
+   - Optionally replace or layer 2–3 synthesized stems (e.g., Nico, Dad, Frida) with real joyful recordings via `resolveStemUrl()` in `src/audio/SoundEngine.ts`.
+5. **Real-Device iOS/Android Capacitor & PWA Install Smoke Test (`+robustness` Tech)** — *Owner: `@ui-mobile-dev`*
+   - Verify first-tap Web Audio unlock, safe-area notches, offline SW `v2` launch, and true 60 FPS GPU rendering on a real phone before gifting to Nico!
+
+---
+
+**`VERDICT: PASS` — `94.0 / 100`** (0 Hard Blockers, all 5 categories >= 92.5% of weight!)
