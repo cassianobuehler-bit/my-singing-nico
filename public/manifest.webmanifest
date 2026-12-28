@@ -1,0 +1,26 @@
+{
+  "name": "My Singing Nico",
+  "short_name": "Singing Nico",
+  "description": "A joyful musical family creature island starring Nico, Frida, and the whole family band!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#67c3f3",
+  "theme_color": "#3298dc",
+  "categories": ["games", "music", "family", "kids"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "com.family.mysingingnico",
+  "appName": "My Singing Nico",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
