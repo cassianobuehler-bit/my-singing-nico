@@ -23,6 +23,9 @@ export function createUI(
         <span class="msn-splash-ribbon">${ICONS.musicNote} Family Musical Island</span>
         <h1 class="msn-splash-title">My Singing Nico</h1>
         <div class="msn-splash-cast">
+          <span class="msn-splash-note-float is-n1" aria-hidden="true">♪</span>
+          <span class="msn-splash-note-float is-n2" aria-hidden="true">♫</span>
+          <span class="msn-splash-note-float is-n3" aria-hidden="true">♪</span>
           ${renderSmartImg('assets/sprites/nicolas_idle.png', 'Nico', 'msn-splash-hero', '#ff9f1c', 'Nico')}
           ${renderSmartImg('assets/sprites/frida_idle.png', 'Frida', 'msn-splash-hero is-frida', '#ff5d8f', 'Frida')}
         </div>
@@ -490,6 +493,33 @@ export function createUI(
     }
   };
 
+  // Prevent pointer/mouse/touch/wheel events on interactive UI overlays from reaching
+  // Phaser 4's window-level MouseManager (fixes modal-to-canvas click-through!) while
+  // preserving native scrolling and delegated UI clicks.
+  const BLOCKED_CANVAS_EVENTS = [
+    'pointerdown',
+    'mousedown',
+    'touchstart',
+    'pointerup',
+    'mouseup',
+    'touchend',
+    'wheel',
+  ] as const;
+  const UI_BLOCK_SELECTOR =
+    '.msn-modal-backdrop, .msn-modal-card, .msn-hud-top .msn-pill, .msn-hud-top .msn-btn, .msn-dock, .msn-splash, .msn-toast, .msn-btn, .msn-dock-btn, .msn-sm-toggle';
+
+  const stopCanvasLeak = (ev: Event) => {
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest(UI_BLOCK_SELECTOR)) {
+      ev.stopPropagation();
+    }
+  };
+
+  for (const evtName of BLOCKED_CANVAS_EVENTS) {
+    shell.addEventListener(evtName, stopCanvasLeak, { passive: true });
+  }
+
   shell.addEventListener('click', handleClick);
   window.addEventListener('keydown', handleKeyDown);
 
@@ -502,6 +532,9 @@ export function createUI(
     window.cancelAnimationFrame(rafId);
     if (toastTimeoutId !== null) window.clearTimeout(toastTimeoutId);
     unsub();
+    for (const evtName of BLOCKED_CANVAS_EVENTS) {
+      shell.removeEventListener(evtName, stopCanvasLeak);
+    }
     shell.removeEventListener('click', handleClick);
     window.removeEventListener('keydown', handleKeyDown);
     root.innerHTML = '';

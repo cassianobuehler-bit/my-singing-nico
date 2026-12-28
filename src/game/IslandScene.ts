@@ -149,6 +149,8 @@ export class IslandScene extends Phaser.Scene {
   // Camera pan/zoom state
   private currentZoom = 1;
   private targetZoom = 1;
+  private lastBaseZoom = 0;
+  private lastAspect = 0;
   private panning = false;
   private panStartX = 0;
   private panStartY = 0;
@@ -647,7 +649,7 @@ export class IslandScene extends Phaser.Scene {
     for (const s of specs) {
       const img = this.add.image(s.x, s.y, s.key);
       img.setScale(s.scale);
-      img.setAlpha(0.84);
+      img.setAlpha(s.y > 500 ? 0.74 : 0.82);
       img.setDepth(s.y > 500 ? 3 : -20);
       this.clouds.push({
         obj: img,
@@ -730,6 +732,7 @@ export class IslandScene extends Phaser.Scene {
         if (bv) bv.hovered = false;
       });
       hitZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        if (this.isCanvasInputBlocked(pointer)) return;
         pointer.event?.stopPropagation?.();
         const bv = this.buildings.get(spot.id);
         if (bv) bv.pulse = 1.0;
@@ -763,25 +766,52 @@ export class IslandScene extends Phaser.Scene {
     return s;
   }
 
-  private handleResize(): void {
-    this.layoutSkyToViewport();
-    this.applyCameraFraming(false);
+  private isCanvasInputBlocked(pointer?: Phaser.Input.Pointer): boolean {
+    const snap = this.lastSnapshot;
+    if (!snap || !snap.audioUnlocked) return true;
+    if (snap.activeModal !== null && snap.activeModal !== 'creature') return true;
+    const target = pointer?.event?.target as EventTarget | null | undefined;
+    if (target && target !== this.game.canvas) return true;
+    return false;
   }
 
-  private applyCameraFraming(instant: boolean): void {
+  private handleResize(): void {
+    this.applyCameraFraming(false);
+    this.layoutSkyToViewport();
+  }
+
+  private applyCameraFraming(resetToBase: boolean): void {
     const w = this.scale.width || 1280;
     const h = this.scale.height || 720;
+    const aspect = w / Math.max(1, h);
+    const prevBaseZoom = this.lastBaseZoom;
+    const prevAspect = this.lastAspect;
+
     this.framing = computeCameraFraming(w, h);
+    this.lastBaseZoom = this.framing.baseZoom;
+    this.lastAspect = aspect;
+
     const cam = this.cameras.main;
-    if (instant || this.currentZoom <= this.framing.baseZoom * 1.05) {
+    const wasAtBase = prevBaseZoom <= 0 || this.currentZoom <= prevBaseZoom * 1.06;
+    const orientationFlipped =
+      prevAspect > 0 && Math.abs(Math.log(aspect / prevAspect)) > 0.22;
+
+    if (resetToBase || wasAtBase || orientationFlipped) {
       this.currentZoom = this.framing.baseZoom;
       this.targetZoom = this.framing.baseZoom;
       cam.setZoom(this.currentZoom);
       cam.centerOn(this.framing.centerX, this.framing.centerY);
     } else {
-      this.targetZoom = Math.max(this.framing.minZoom, Math.min(this.framing.maxZoom, this.targetZoom));
-      this.currentZoom = Math.max(this.framing.minZoom, Math.min(this.framing.maxZoom, this.currentZoom));
-      const clamped = clampCameraScroll(cam.scrollX + cam.width * 0.5, cam.scrollY + cam.height * 0.5, this.currentZoom, this.framing);
+      const rel = this.currentZoom / prevBaseZoom;
+      const desired = this.framing.baseZoom * rel;
+      this.currentZoom = Math.max(this.framing.minZoom, Math.min(this.framing.maxZoom, desired));
+      this.targetZoom = this.currentZoom;
+      const clamped = clampCameraScroll(
+        cam.midPoint.x,
+        cam.midPoint.y,
+        this.currentZoom,
+        this.framing,
+      );
       cam.setZoom(this.currentZoom);
       cam.centerOn(clamped.x, clamped.y);
     }
@@ -791,11 +821,12 @@ export class IslandScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (
-        _pointer: Phaser.Input.Pointer,
+        pointer: Phaser.Input.Pointer,
         _objs: Phaser.GameObjects.GameObject[],
         _dx: number,
         dy: number,
       ) => {
+        if (this.isCanvasInputBlocked(pointer)) return;
         const factor = dy > 0 ? 0.9 : 1.12;
         this.targetZoom = Math.max(
           this.framing.minZoom,
@@ -807,6 +838,7 @@ export class IslandScene extends Phaser.Scene {
     this.input.on(
       'pointerdown',
       (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+        if (this.isCanvasInputBlocked(pointer)) return;
         if (this.activeDragCreatureId || currentlyOver.length > 0) return;
         if (this.currentZoom > this.framing.baseZoom * 1.03) {
           this.panning = true;
@@ -820,6 +852,10 @@ export class IslandScene extends Phaser.Scene {
     );
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.isCanvasInputBlocked(pointer)) {
+        this.panning = false;
+        return;
+      }
       if (this.activeDragCreatureId) {
         const cv = this.creatureVisuals.get(this.activeDragCreatureId);
         if (cv && cv.pointerDownId === pointer.id) {
@@ -864,6 +900,23 @@ export class IslandScene extends Phaser.Scene {
     this.lastSnapshot = snap;
     this.dancePartyActive = snap.danceParty;
     if (!this.sceneReady) return;
+
+    // Abort any active drag cleanly if a full modal opens
+    if (
+      snap.activeModal !== null &&
+      snap.activeModal !== 'creature' &&
+      this.activeDragCreatureId
+    ) {
+      const cv = this.creatureVisuals.get(this.activeDragCreatureId);
+      if (cv) {
+        cv.dragging = false;
+        cv.didDrag = false;
+        cv.pointerDownId = null;
+      }
+      this.activeDragCreatureId = null;
+      this.highlightedPadIndex = null;
+      this.setPadHighlightsVisible(false);
+    }
 
     // 1. Sync placed creatures
     const activeIds = new Set<string>();
@@ -994,13 +1047,13 @@ export class IslandScene extends Phaser.Scene {
     const targetY = 120;
     for (let i = 0; i < coinCount; i += 1) {
       const coin = this.add.image(startX + (i - 1) * 14, startY, 'coin_icon');
-      coin.setScale(0.42);
+      const coinStartScale = this.fitImageContain(coin, 36, 36);
       this.fxLayer.add(coin);
       this.tweens.add({
         targets: coin,
         x: targetX + (Math.random() - 0.5) * 40,
         y: targetY + (Math.random() - 0.5) * 30,
-        scale: 0.22,
+        scale: coinStartScale * 0.55,
         alpha: 0.2,
         duration: 540 + i * 70,
         ease: 'Back.easeIn',
@@ -1030,11 +1083,12 @@ export class IslandScene extends Phaser.Scene {
     );
     aura.setStrokeStyle(3, parseHexColor(cfg.accentColor, 0xffd166), c.level >= 2 ? 0.72 : 0.3);
 
-    // Creature sprite anchored at feet
+    // Creature sprite anchored at feet (normalize Frida pup scale beside humans)
     const sprite = this.add.image(0, 10, `${cfg.id}_idle`);
-    const baseScale = this.fitImageContain(sprite, 152, 168);
+    const speciesMult = cfg.id === 'frida' ? 0.84 : 1.0;
+    const baseScale = this.fitImageContain(sprite, 150 * speciesMult, 166 * speciesMult);
     sprite.setOrigin(0.5, 0.92);
-    const displayHeight = sprite.displayHeight || 152;
+    const displayHeight = sprite.displayHeight || 150 * speciesMult;
 
     // Name / level pill (shown on hover / touch selection)
     const nameText = this.add
@@ -1084,24 +1138,32 @@ export class IslandScene extends Phaser.Scene {
     const mutedBadge = this.add.container(44, -displayHeight * 0.72, [mCircle, mTxt]);
     mutedBadge.setVisible(c.muted);
 
-    // Floating tappable coin bubble above monster head
-    const bubbleBg = this.add.circle(0, 0, 28, 0xfff8cc, 0.95);
-    bubbleBg.setStrokeStyle(4, 0xf59e0b, 1);
-    const bubbleCoin = this.add.image(0, -6, 'coin_icon');
-    bubbleCoin.setScale(0.46);
+    // Sleek compact tappable coin bubble pill above monster head
+    const bubbleBg = this.add.graphics();
+    bubbleBg.fillStyle(0xfff9db, 0.96);
+    bubbleBg.lineStyle(3, 0xf59e0b, 1);
+    bubbleBg.fillRoundedRect(-31, -16, 62, 32, 16);
+    bubbleBg.strokeRoundedRect(-31, -16, 62, 32, 16);
+    const bubbleCoin = this.add.image(-14, 0, 'coin_icon');
+    this.fitImageContain(bubbleCoin, 24, 24);
     const coinLabel = this.add
-      .text(0, 15, `${Math.floor(c.pendingCoins)}`, {
+      .text(10, 0, `${Math.floor(c.pendingCoins)}`, {
         fontFamily: "'Fredoka', 'Nunito', sans-serif",
-        fontSize: '14px',
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#7c2d12',
       })
       .setOrigin(0.5, 0.5);
-    const coinBubble = this.add.container(0, -displayHeight - 28, [bubbleBg, bubbleCoin, coinLabel]);
+    const coinBubble = this.add.container(
+      0,
+      -Math.min(168, displayHeight * 0.94) - 14,
+      [bubbleBg, bubbleCoin, coinLabel],
+    );
     coinBubble.setVisible(c.pendingCoins >= 1);
-    coinBubble.setSize(68, 68);
+    coinBubble.setSize(70, 44);
     coinBubble.setInteractive({ useHandCursor: true });
     coinBubble.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.isCanvasInputBlocked(pointer)) return;
       pointer.event?.stopPropagation?.();
       const gained = this.callbacks.onCreatureCollect(c.id);
       if (gained > 0) {
@@ -1161,6 +1223,7 @@ export class IslandScene extends Phaser.Scene {
       cv.hovered = false;
     });
     hitZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.isCanvasInputBlocked(pointer)) return;
       pointer.event?.stopPropagation?.();
       this.activeDragCreatureId = cv.id;
       cv.pointerDownId = pointer.id;
@@ -1292,6 +1355,7 @@ export class IslandScene extends Phaser.Scene {
     const hitZone = this.add.zone(0, -28, 108, 108);
     hitZone.setInteractive({ useHandCursor: true });
     hitZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.isCanvasInputBlocked(pointer)) return;
       pointer.event?.stopPropagation?.();
       const cleared = this.callbacks.onObstacleTap(o.uid);
       if (cleared) {
@@ -1668,9 +1732,12 @@ export class IslandScene extends Phaser.Scene {
       const desiredLabelAlpha = cv.hovered || cv.dragging ? 1 : 0;
       cv.namePill.alpha += (desiredLabelAlpha - cv.namePill.alpha) * Math.min(1, dt * 12);
 
-      // Bobbing coin bubble & queued badge
+      // Bobbing coin bubble & queued badge (kept tidy above head, never hiding castle)
       if (cv.coinBubble.visible) {
-        cv.coinBubble.y = -cv.displayHeight * lvScale - 26 + Math.sin(this.elapsedSec * 5 + cv.phaseOffset) * 7;
+        cv.coinBubble.y =
+          -Math.min(176, cv.displayHeight * 0.94 * lvScale) -
+          14 +
+          Math.sin(this.elapsedSec * 4.6 + cv.phaseOffset) * 5;
       }
       if (cv.queueBadge.visible) {
         cv.queueBadge.y = -cv.displayHeight * lvScale - 12 + Math.sin(this.elapsedSec * 6.5) * 5;

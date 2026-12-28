@@ -4,9 +4,9 @@ export const WORLD_CX = 800;
 export const WORLD_CY = 450;
 
 export const ISLAND_CENTER_X = 800;
-export const ISLAND_CENTER_Y = 515;
-export const ISLAND_VISUAL_WIDTH = 1220;
-export const ISLAND_VISUAL_HEIGHT = 650;
+export const ISLAND_CENTER_Y = 520;
+export const ISLAND_VISUAL_WIDTH = 1420;
+export const ISLAND_VISUAL_HEIGHT = 780;
 
 export interface PlacementPad {
   index: number;
@@ -35,7 +35,7 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
     id: 'castle',
     label: 'Band Castle',
     x: 800,
-    y: 262,
+    y: 272,
     width: 268,
     height: 238,
     hitRadius: 112,
@@ -46,7 +46,7 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
     id: 'bakery',
     label: 'Bakery',
     x: 342,
-    y: 382,
+    y: 412,
     width: 192,
     height: 168,
     hitRadius: 92,
@@ -57,7 +57,7 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
     id: 'nursery',
     label: 'Nursery',
     x: 1258,
-    y: 382,
+    y: 412,
     width: 192,
     height: 168,
     hitRadius: 92,
@@ -67,43 +67,40 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
 };
 
 /**
- * 20 well-spaced placement pads across the sunny floating island plateau.
+ * 20 staggered placement pads arranged in a 3-tier amphitheater arc across
+ * the sunny floating island plateau (1420x780 island footprint).
  * Indices 0..12 match each family creature's `defaultPad` in `roster.json`.
- * Indices 13..19 host starter obstacles, starter decoration, and extra props.
- * Minimum pairwise distance across all pads & buildings is >= 100 world units.
+ * Zero front/back stage pairs share a column within |dx| < 75 & |dy| < 160 so
+ * every monster's face remains completely visible when the whole family sings!
  */
 export const PLACEMENT_PADS: PlacementPad[] = [
-  // Stage heart — Nico (hero), Dad, Frida
-  { index: 0, x: 800, y: 518, row: 'mid', isStage: true },
-  { index: 1, x: 640, y: 502, row: 'mid', isStage: true },
-  { index: 2, x: 960, y: 502, row: 'mid', isStage: true },
+  // Mid row (5 stage pads — center hero Nico flanked by Dad & Frida)
+  { index: 0, x: 800, y: 526, row: 'mid', isStage: true }, // Nico
+  { index: 1, x: 612, y: 514, row: 'mid', isStage: true }, // Cassiano
+  { index: 2, x: 988, y: 514, row: 'mid', isStage: true }, // Frida
+  { index: 4, x: 1188, y: 502, row: 'mid', isStage: true }, // Hermes
+  { index: 8, x: 412, y: 502, row: 'mid', isStage: true }, // Henrique
 
-  // Mid flanks
-  { index: 3, x: 495, y: 540, row: 'mid', isStage: true },
-  { index: 4, x: 1105, y: 540, row: 'mid', isStage: true },
+  // Front row (4 stage pads — staggered squarely between mid-row columns)
+  { index: 3, x: 512, y: 622, row: 'front', isStage: true }, // Isabella
+  { index: 5, x: 706, y: 638, row: 'front', isStage: true }, // Lia
+  { index: 6, x: 894, y: 638, row: 'front', isStage: true }, // Anselmo
+  { index: 7, x: 1088, y: 622, row: 'front', isStage: true }, // Erica
 
-  // Front singing arc
-  { index: 5, x: 665, y: 608, row: 'front', isStage: true },
-  { index: 6, x: 935, y: 608, row: 'front', isStage: true },
-  { index: 7, x: 800, y: 642, row: 'front', isStage: true },
+  // Back choir row (4 stage pads — clear >=210px vertically behind front row)
+  { index: 9, x: 1084, y: 410, row: 'back', isStage: true }, // Nicole
+  { index: 10, x: 516, y: 410, row: 'back', isStage: true }, // Laura
+  { index: 11, x: 894, y: 398, row: 'back', isStage: true }, // Helena
+  { index: 12, x: 706, y: 398, row: 'back', isStage: true }, // Tita
 
-  // Outer wings
-  { index: 8, x: 430, y: 468, row: 'mid', isStage: true },
-  { index: 9, x: 1170, y: 468, row: 'mid', isStage: true },
-
-  // Back choir arc
-  { index: 10, x: 575, y: 412, row: 'back', isStage: true },
-  { index: 11, x: 1025, y: 412, row: 'back', isStage: true },
-  { index: 12, x: 800, y: 400, row: 'back', isStage: true },
-
-  // Scenic edge & decoration/obstacle pads
-  { index: 13, x: 350, y: 558, row: 'front', isStage: false },
-  { index: 14, x: 1250, y: 558, row: 'front', isStage: false },
-  { index: 15, x: 525, y: 642, row: 'front', isStage: false },
-  { index: 16, x: 1075, y: 642, row: 'front', isStage: false },
-  { index: 17, x: 485, y: 368, row: 'back', isStage: false },
-  { index: 18, x: 1115, y: 368, row: 'back', isStage: false },
-  { index: 19, x: 675, y: 368, row: 'back', isStage: false },
+  // Scenic outer decoration & obstacle pads (outside main stage sightlines)
+  { index: 13, x: 300, y: 556, row: 'front', isStage: false },
+  { index: 14, x: 1300, y: 556, row: 'front', isStage: false },
+  { index: 15, x: 388, y: 638, row: 'front', isStage: false },
+  { index: 16, x: 1212, y: 638, row: 'front', isStage: false },
+  { index: 17, x: 588, y: 336, row: 'back', isStage: false },
+  { index: 18, x: 1012, y: 336, row: 'back', isStage: false },
+  { index: 19, x: 800, y: 682, row: 'front', isStage: false },
 ];
 
 export const PAD_BY_INDEX = new Map<number, PlacementPad>(
@@ -125,7 +122,8 @@ export interface CameraFraming {
 /**
  * Computes responsive camera framing for desktop (1280x720), mobile portrait
  * (390x844), and mobile landscape (844x390) so the entire island, Castle,
- * Bakery, and Nursery sit comfortably between the HUD top strip and bottom dock.
+ * Bakery, Nursery, and all 13 monsters fit cleanly inside the open viewport
+ * band between the top HUD strip and bottom dock.
  */
 export function computeCameraFraming(viewW: number, viewH: number): CameraFraming {
   const safeW = Math.max(240, viewW);
@@ -133,23 +131,23 @@ export function computeCameraFraming(viewW: number, viewH: number): CameraFramin
   const isPortrait = safeH > safeW * 1.05;
   const isCompactLandscape = !isPortrait && safeH <= 460;
 
-  // Approximate HUD reserved margins in screen pixels
-  const topReserve = isPortrait ? 92 : isCompactLandscape ? 48 : 74;
-  const bottomReserve = isPortrait ? 84 : isCompactLandscape ? 54 : 92;
+  // HUD reserved margins in screen pixels
+  const topReserve = isPortrait ? 104 : isCompactLandscape ? 48 : 74;
+  const bottomReserve = isPortrait ? 86 : isCompactLandscape ? 54 : 88;
   const availH = Math.max(180, safeH - topReserve - bottomReserve);
-  const availW = safeW * (isPortrait ? 0.97 : 0.94);
+  const availW = safeW * (isPortrait ? 0.98 : isCompactLandscape ? 0.96 : 0.96);
 
-  // Logical bounds covering island + castle crown + bakery + nursery
-  const contentW = isPortrait ? 1160 : 1240;
-  const contentH = isPortrait ? 650 : 625;
+  // Logical bounds covering widened island + castle crown + bakery + nursery
+  const contentW = isPortrait ? 1320 : isCompactLandscape ? 1360 : 1380;
+  const contentH = isPortrait ? 720 : isCompactLandscape ? 720 : 710;
 
   const zoomW = availW / contentW;
   const zoomH = availH / contentH;
   const baseZoom = Math.min(zoomW, zoomH);
 
-  // Shift camera center slightly so the island settles vertically inside availH
+  // Shift camera center so the island settles centered inside the open band
   const verticalBiasScreenPx = (bottomReserve - topReserve) * 0.5;
-  const centerY = 448 + verticalBiasScreenPx / Math.max(0.25, baseZoom);
+  const centerY = 472 + verticalBiasScreenPx / Math.max(0.22, baseZoom);
 
   return {
     baseZoom,
@@ -166,13 +164,12 @@ export function clampCameraScroll(
   zoom: number,
   framing: CameraFraming,
 ): { x: number; y: number } {
-  // When at base zoom, stay locked nicely around the framing center
   if (zoom <= framing.baseZoom * 1.03) {
     return { x: framing.centerX, y: framing.centerY };
   }
   const panSlack = (zoom - framing.baseZoom) / framing.baseZoom;
-  const maxOffsetX = Math.min(480, 360 * panSlack + 90);
-  const maxOffsetY = Math.min(260, 210 * panSlack + 60);
+  const maxOffsetX = Math.min(520, 380 * panSlack + 90);
+  const maxOffsetY = Math.min(280, 220 * panSlack + 60);
   return {
     x: Math.max(framing.centerX - maxOffsetX, Math.min(framing.centerX + maxOffsetX, x)),
     y: Math.max(framing.centerY - maxOffsetY, Math.min(framing.centerY + maxOffsetY, y)),
@@ -188,7 +185,7 @@ export function findNearestPad(
   let bestDist = maxDist;
   for (const pad of PLACEMENT_PADS) {
     const dx = pad.x - worldX;
-    const dy = (pad.y - worldY) * 1.15; // slight isometric vertical weighting
+    const dy = (pad.y - worldY) * 1.15;
     const d = Math.hypot(dx, dy);
     if (d < bestDist) {
       bestDist = d;

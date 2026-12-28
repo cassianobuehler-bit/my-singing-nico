@@ -371,22 +371,73 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 14px;
-  margin: 2px 0 4px;
+  gap: 10px;
+  margin: 4px 0 6px;
+  padding: 12px 26px 4px;
   position: relative;
+  isolation: isolate;
+}
+
+.msn-splash-cast::before {
+  content: '';
+  position: absolute;
+  inset: -4px -18px -2px;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at 50% 56%,
+    rgba(255, 238, 140, 0.72) 0%,
+    rgba(255, 212, 92, 0.34) 45%,
+    rgba(255, 212, 92, 0) 74%
+  );
+  pointer-events: none;
 }
 
 .msn-splash-hero {
-  width: clamp(92px, 24vw, 128px);
-  height: clamp(92px, 24vw, 128px);
-  filter: drop-shadow(0 8px 10px rgba(75, 42, 10, 0.28));
+  width: clamp(124px, 31vw, 174px);
+  height: clamp(124px, 31vw, 174px);
+  filter: drop-shadow(0 10px 14px rgba(75, 42, 10, 0.3));
   animation: msn-bob 2.2s ease-in-out infinite;
 }
 
 .msn-splash-hero.is-frida {
-  width: clamp(82px, 21vw, 112px);
-  height: clamp(82px, 21vw, 112px);
+  width: clamp(112px, 28vw, 154px);
+  height: clamp(112px, 28vw, 154px);
   animation-delay: -0.9s;
+}
+
+.msn-splash-note-float {
+  position: absolute;
+  font-family: var(--font-display);
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 2;
+  -webkit-text-stroke: 1.5px var(--wood-dark);
+  text-shadow: 0 3px 0 rgba(79, 45, 19, 0.35);
+  animation: msn-note-float 2.8s ease-in-out infinite;
+}
+
+.msn-splash-note-float.is-n1 {
+  top: 6px;
+  left: 2px;
+  font-size: 1.7rem;
+  color: #ff9f1c;
+}
+
+.msn-splash-note-float.is-n2 {
+  top: -6px;
+  right: 2px;
+  font-size: 1.9rem;
+  color: #ff5d8f;
+  animation-delay: -0.9s;
+}
+
+.msn-splash-note-float.is-n3 {
+  bottom: 34px;
+  left: 50%;
+  font-size: 1.45rem;
+  color: #2ec4b6;
+  animation-delay: -1.7s;
 }
 
 .msn-splash-subtitle {
@@ -1127,6 +1178,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 10px;
+  align-items: stretch;
 }
 
 .msn-recipe-card {
@@ -1134,6 +1186,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
+  height: 100%;
   gap: 7px;
   padding: 12px;
   border-radius: 20px;
@@ -1142,9 +1195,13 @@
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 3px 0 rgba(79, 45, 19, 0.28);
 }
 
+.msn-recipe-card .msn-btn {
+  margin-top: auto;
+}
+
 .msn-recipe-icon {
-  width: 56px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
 }
 
 .msn-recipe-name {
@@ -1467,6 +1524,11 @@
   50% { transform: translateY(-7px) rotate(1.5deg); }
 }
 
+@keyframes msn-note-float {
+  0%, 100% { transform: translateY(0) rotate(-10deg) scale(1); opacity: 0.92; }
+  50% { transform: translateY(-10px) rotate(10deg) scale(1.1); opacity: 1; }
+}
+
 @keyframes msn-wiggle {
   0%, 100% { transform: rotate(-5deg); }
   50% { transform: rotate(5deg) scale(1.04); }
@@ -1504,6 +1566,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .msn-splash-hero,
+  .msn-splash-note-float,
   .msn-wake-btn,
   .msn-collect-pill.has-coins,
   .msn-badge,
@@ -1640,6 +1703,22 @@
     grid-template-columns: 1fr;
   }
 
+  .msn-mixer-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .msn-mixer-controls .msn-btn {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 0.82rem;
+  }
+
+  .msn-mixer-controls [data-role="mixer-party-btn"] {
+    grid-column: 1 / -1;
+  }
+
   .msn-mixer-list {
     grid-template-columns: 1fr;
   }
@@ -1663,14 +1742,28 @@
     font-size: 2rem;
   }
 
+  .msn-splash-cast {
+    padding: 6px 20px 2px;
+    margin: 0;
+  }
+
   .msn-splash-hero {
-    width: 72px;
-    height: 72px;
+    width: 96px;
+    height: 96px;
   }
 
   .msn-splash-hero.is-frida {
-    width: 64px;
-    height: 64px;
+    width: 86px;
+    height: 86px;
+  }
+
+  .msn-splash-note-float.is-n1,
+  .msn-splash-note-float.is-n2 {
+    font-size: 1.35rem;
+  }
+
+  .msn-splash-note-float.is-n3 {
+    display: none;
   }
 
   .msn-wake-btn {

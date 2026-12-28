@@ -76,6 +76,7 @@ export class SoundEngine implements ISoundEngine {
   private readonly baseLoopDurationSec: number;
 
   private masterGain: Tone.Gain | null = null;
+  private warmthFilter: Tone.Filter | null = null;
   private compressor: Tone.Compressor | null = null;
   private limiter: Tone.Limiter | null = null;
   private masterMeter: Tone.Meter | null = null;
@@ -124,7 +125,7 @@ export class SoundEngine implements ISoundEngine {
   private async doInit(): Promise<void> {
     if (this.disposed) return;
 
-    // Master bus: masterGain -> gentle Compressor -> Limiter(-1) -> Meter -> Destination
+    // Master bus: masterGain -> warm tonal shelf/lowpass -> gentle Compressor -> Limiter(-1) -> Meter -> Destination
     this.masterMeter = new Tone.Meter({ normalRange: false, smoothing: 0.72 });
     this.limiter = new Tone.Limiter(-1);
     this.compressor = new Tone.Compressor({
@@ -134,9 +135,17 @@ export class SoundEngine implements ISoundEngine {
       release: 0.16,
       knee: 6,
     });
+    // Gentle silky lowpass keeps Dance Party's +1.5st pitch lift bright & warm, never shrill
+    this.warmthFilter = new Tone.Filter({
+      type: 'lowpass',
+      frequency: 14500,
+      Q: 0.5,
+      rolloff: -12,
+    });
     this.masterGain = new Tone.Gain(this.masterMuted ? 0 : 0.92);
 
     this.masterGain.chain(
+      this.warmthFilter,
       this.compressor,
       this.limiter,
       this.masterMeter,
@@ -437,17 +446,44 @@ export class SoundEngine implements ISoundEngine {
     return this.currentBpm;
   }
 
+  private updateWarmthForBpm(bpm: number): void {
+    if (!this.warmthFilter) return;
+    // Gently soften ultra-high shimmer when pitch-shifted upward in Dance Party / Surprise Jam
+    const ratio = Math.max(0, Math.min(1, (bpm - this.baseBpm) / 18));
+    const targetHz = 14500 - ratio * 4500; // 14.5 kHz @ 108 BPM -> ~10.0 kHz @ 126 BPM
+    try {
+      this.warmthFilter.frequency.rampTo(targetHz, 0.18);
+    } catch {
+      this.warmthFilter.frequency.value = targetHz;
+    }
+  }
+
   setBpm(bpm: number): void {
     const clamped = Math.max(72, Math.min(160, Math.round(bpm)));
     if (clamped === this.currentBpm) return;
     this.currentBpm = clamped;
     if (!this.initialized) return;
 
+    this.updateWarmthForBpm(clamped);
+
     const frac = this.getCurrentLoopFraction();
     Tone.getTransport().bpm.value = clamped;
     if (this.stemsStarted && Tone.getTransport().state === 'started') {
+      const now = Tone.now();
+      const targetMaster = this.computeMasterTargetGain();
+      // Click-free micro-crossfade across playbackRate re-anchor (108 <-> 118 BPM)
+      if (this.masterGain && !this.masterMuted) {
+        try {
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+          this.masterGain.gain.linearRampToValueAtTime(targetMaster * 0.25, now + 0.02);
+          this.masterGain.gain.linearRampToValueAtTime(targetMaster, now + 0.085);
+        } catch {
+          // Fallback to direct re-anchor below
+        }
+      }
       // Re-anchor stems at the new playbackRate so zero drift accumulates across BPM shifts
-      this.resyncAllPlayers(frac, Tone.now() + 0.025);
+      this.resyncAllPlayers(frac, now + 0.025);
     } else {
       const rate = clamped / this.baseBpm;
       for (const ch of this.channels.values()) {
@@ -812,6 +848,7 @@ export class SoundEngine implements ISoundEngine {
       this.harmonySynth?.dispose();
       this.harmonyGain?.dispose();
       this.masterGain?.dispose();
+      this.warmthFilter?.dispose();
       this.compressor?.dispose();
       this.limiter?.dispose();
       this.masterMeter?.dispose();

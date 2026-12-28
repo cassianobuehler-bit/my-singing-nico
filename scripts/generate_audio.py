@@ -1217,21 +1217,21 @@ def main() -> None:
     ir_room = make_reverb_ir(decay_s=1.35, predelay_s=0.016, damp_hz=5200.0, seed=101)
     ir_lush = make_reverb_ir(decay_s=1.85, predelay_s=0.022, damp_hz=4400.0, seed=202)
 
-    # Musical balance: target RMS dBFS per stem (Nico shines as the joyful lead!)
+    # Musical balance: target RMS dBFS per stem (Round 2: lift helena/frida/tita so all 13 shine!)
     stem_specs = [
         ("nicolas",  lambda: build_nicolas(ir_room),  -16.0),
-        ("cassiano", build_cassiano,                  -17.2),
-        ("frida",    lambda: build_frida(ir_room),    -20.0),
-        ("isabella", lambda: build_isabella(ir_lush), -20.5),
-        ("hermes",   lambda: build_hermes(ir_room),   -20.5),
-        ("lia",      lambda: build_lia(ir_room),      -19.5),
-        ("anselmo",  lambda: build_anselmo(ir_room),  -21.0),
-        ("erica",    lambda: build_erica(ir_lush),    -21.5),
-        ("henrique", lambda: build_henrique(ir_room), -18.2),
-        ("nicole",   lambda: build_nicole(ir_lush),   -20.2),
-        ("laura",    lambda: build_laura(ir_room),    -21.0),
-        ("helena",   lambda: build_helena(ir_lush),   -23.0),
-        ("tita",     lambda: build_tita(ir_lush),     -21.0),
+        ("cassiano", build_cassiano,                  -17.8),
+        ("frida",    lambda: build_frida(ir_room),    -16.6),
+        ("isabella", lambda: build_isabella(ir_lush), -19.5),
+        ("hermes",   lambda: build_hermes(ir_room),   -19.5),
+        ("lia",      lambda: build_lia(ir_room),      -19.0),
+        ("anselmo",  lambda: build_anselmo(ir_room),  -20.0),
+        ("erica",    lambda: build_erica(ir_lush),    -20.5),
+        ("henrique", lambda: build_henrique(ir_room), -17.8),
+        ("nicole",   lambda: build_nicole(ir_lush),   -19.5),
+        ("laura",    lambda: build_laura(ir_room),    -20.0),
+        ("helena",   lambda: build_helena(ir_lush),   -17.8),
+        ("tita",     lambda: build_tita(ir_lush),     -17.4),
     ]
 
     stems: dict[str, np.ndarray] = {}
@@ -1240,8 +1240,8 @@ def main() -> None:
         assert raw.shape == (N, 2), f"{sid} wrong shape: {raw.shape}"
         # Gentle transient taming (preserves dynamics while preventing one spike from stealing headroom)
         pk_r, rms_r = peak_and_rms_db(raw)
-        if pk_r - rms_r > 13.5:
-            raw = soft_sat(raw / max(1e-9, db_to_lin(rms_r + 13.5)), 1.08) * db_to_lin(rms_r + 13.5)
+        if pk_r - rms_r > 12.2:
+            raw = soft_sat(raw / max(1e-9, db_to_lin(rms_r + 12.2)), 1.12) * db_to_lin(rms_r + 12.2)
         stems[sid] = normalize_to_peak_and_rms(raw, target_rms_db=target_rms_db, max_peak_db=-3.2)
 
     # Check full 13-stem summed mix headroom
@@ -1249,7 +1249,7 @@ def main() -> None:
     for s in stems.values():
         full_mix += s
 
-    # Use 99.98th-percentile peak awareness + hard peak ceiling check so full mix stays < -1.0 dBFS
+    # Ensure full 13-stem summed mix stays cleanly <= -1.2 dBFS with 0.0000% clipping
     mix_pk_db, mix_rms_db = peak_and_rms_db(full_mix)
     TARGET_MIX_PEAK_DB = -1.35
     if mix_pk_db > TARGET_MIX_PEAK_DB:
@@ -1260,6 +1260,10 @@ def main() -> None:
             stems[sid] *= scale_lin
         full_mix *= scale_lin
         mix_pk_db, mix_rms_db = peak_and_rms_db(full_mix)
+
+    clipped_samples = int(np.sum(np.abs(full_mix) >= 0.9999))
+    assert clipped_samples == 0, f"Detected {clipped_samples} clipped samples in summed mix!"
+    assert mix_pk_db <= -1.2, f"Summed mix too hot: {mix_pk_db:.2f} dBFS"
 
     # Verify zero clipping on mix and every stem
     assert mix_pk_db < -1.0, f"Summed mix too hot: {mix_pk_db:.2f} dBFS"

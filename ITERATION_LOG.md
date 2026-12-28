@@ -39,3 +39,21 @@ Selected clearest solo/front-facing portraits converted to `family_photos/_prepa
 - `@gameplay-dev`: `src/game/*` (Phaser 4.3.0 scenes, drag-drop island grid, economy, nursery, bakery, persistence, `window.__DEBUG__`)
 - `@ui-mobile-dev`: `src/ui/*`, `public/manifest.webmanifest`, `public/sw.js`, `capacitor.config.json`
 - `@quality-judge` (after build): Read-only adversarial audit + screenshots at `1280×720`, `390×844`, `844×390`
+
+### Round 1 Audit Result (`VERDICT: FAIL` — Raw `75.5/100`, Capped `60.0/100`)
+- **Hard Blockers Caught:**
+  1. Missing `cloud_1.png` & `cloud_2.png` loaded by `IslandScene.ts` → 2 Phaser console errors (`HTTP 200 text/html` SPA fallback).
+  2. Resize camera bug (`applyCameraFraming(false)` kept desktop zoom `0.886` on `390×844` and `844×390`, cropping island).
+  3. Modal-to-canvas pointer click-through (`IslandScene.ts` lacked `activeModal`/canvas-target guard; `UIController.ts` lacked `pointerdown`/`mousedown`/`touchstart` propagation stop).
+- **Additional High-ROI Defects:**
+  4. Giant overflowing `coinBubble` (`0.46` scale on 256px `coin.png` = `118px` over `56px` circle!) hiding Band Castle & Cassiano.
+  5. Stagger overlap on `PLACEMENT_PADS` (`Lia` standing directly in front of `Cassiano`).
+  6. Bakery recipes shared identical `treat.png`, misaligned `Bake` buttons, `390×844` Mixer control wrap, sparse grass plateau, Frida scale slightly high, quieter `helena.m4a`.
+- **Verified Wins:** 13/13 roster + #13 Frida, 26/26 transparent 512×512 PNGs (0% white halos), 13/13 exact `35.556s` stems (`-1.28 dBFS` raw sum, zero clipping), `localStorage` persistence PASS, `0` overflow & `0` hitboxes `< 44×44 px` on mobile.
+
+## Round 2 — High-ROI Upgrade Lanes
+- `@art-director`: Add `cloud_1.png`, `cloud_2.png`; add 3 distinct Bakery icons (`treat_pao_de_queijo.png`, `treat_brigadeiro.png`, `treat_bolo_familia.png`); enrich `island_main.png` plateau & `castle.png`/`bakery.png`/`nursery.png` painterly depth.
+- `@gameplay-dev`: Fix `applyCameraFraming` resize zoom snap for `390×844` & `844×390` + safe vertical centering; guard canvas pointer/wheel input on active modals & non-canvas targets; shrink `coinBubble` (`0.46→0.145`) & collect FX coin (`0.42→0.14`) inside compact glossy badge; re-space `PLACEMENT_PADS` amphitheater arc (zero face overlaps!); gently normalize Frida's visual render scale.
+- `@ui-mobile-dev`: Stop pointer/mouse/touch/wheel propagation on DOM overlays & modals; align Bakery `Bake` buttons on one baseline (`margin-top: auto`); tighten `390×844` Band Mixer top control row; polish Splash hero sizing (Nico + Frida larger & livelier).
+- `@audio-engineer`: Boost quieter `helena.m4a` (and balance `frida.m4a`/`tita.m4a`) while keeping 13-stem sum `< -1.2 dBFS` with zero clipping; polish Dance Party BPM transition & double-check `Tone.Meter` telemetry.
+- `@coordinator` (`src/config/roster.json`): Point 3 Bakery recipes to the new distinct icon filenames.

@@ -593,6 +593,72 @@ def generate_sky_backdrop() -> None:
     sky.save(ISLAND_DIR / "sky_backdrop.png", format="PNG", optimize=True)
 
 
+def draw_soft_cloud_sprite(w: int, h: int, seed: int, puffs: Sequence[Tuple[float, float, float]], out_path: Path) -> None:
+    """Fluffy isolated storybook cumulus cloud with warm cream top, sky-blue belly & soft #4d7ea8 edge."""
+    ss = 2
+    W, H = w * ss, h * ss
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    rng = random.Random(seed)
+    cx, cy = W * 0.5, H * 0.56
+    sc = min(W, H) * 0.34
+
+    # Soft painterly #4d7ea8 outer rim
+    for ox, oy, r in puffs:
+        rr = r * sc + 5 * ss
+        px = cx + ox * sc + rng.uniform(-2, 2) * ss
+        py = cy + oy * sc + 3 * ss
+        d.ellipse([px - rr, py - rr * 0.78, px + rr, py + rr * 0.72], fill=(77, 126, 168, 255))
+    # Soft sky-blue belly shading
+    for ox, oy, r in puffs:
+        rr = r * sc
+        px = cx + ox * sc
+        py = cy + oy * sc + 5 * ss
+        d.ellipse([px - rr, py - rr * 0.76, px + rr, py + rr * 0.70], fill=(198, 232, 252, 255))
+    # Plush snow-white body
+    for ox, oy, r in puffs:
+        rr = r * sc * 0.96
+        px = cx + ox * sc
+        py = cy + oy * sc - 2 * ss
+        d.ellipse([px - rr, py - rr * 0.76, px + rr, py + rr * 0.62], fill=(252, 254, 255, 255))
+    # Warm sunlit cream crest highlights
+    for ox, oy, r in puffs[1:-1]:
+        rr = r * sc * 0.64
+        px = cx + ox * sc - 6 * ss
+        py = cy + oy * sc - 14 * ss
+        d.ellipse([px - rr, py - rr * 0.65, px + rr, py + rr * 0.45], fill=(255, 252, 234, 255))
+
+    # Soft outer feather for airy drifting feel while preserving clean transparent borders
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=1.8 * ss))
+    small = layer.resize((w, h), Image.Resampling.LANCZOS)
+    arr = np.asarray(small).copy()
+    arr[:6, :, 3] = 0
+    arr[-6:, :, 3] = 0
+    arr[:, :6, 3] = 0
+    arr[:, -6:, 3] = 0
+    Image.fromarray(arr).save(out_path, format="PNG", optimize=True)
+
+
+def generate_clouds() -> None:
+    puffs_1 = [
+        (-1.42, 0.20, 0.56),
+        (-0.82, -0.14, 0.78),
+        (-0.10, -0.36, 0.96),
+        (0.68, -0.12, 0.80),
+        (1.36, 0.20, 0.58),
+        (0.02, 0.28, 0.88),
+    ]
+    puffs_2 = [
+        (-1.18, 0.20, 0.58),
+        (-0.46, -0.26, 0.86),
+        (0.38, -0.18, 0.82),
+        (1.12, 0.20, 0.56),
+        (0.0, 0.26, 0.82),
+    ]
+    draw_soft_cloud_sprite(384, 192, 31, puffs_1, ISLAND_DIR / "cloud_1.png")
+    draw_soft_cloud_sprite(320, 160, 47, puffs_2, ISLAND_DIR / "cloud_2.png")
+
+
 def generate_island_main() -> None:
     """
     Wide sunlit floating grassy island (`1600x1000` RGBA) engineered so ALL 20 pads
@@ -728,8 +794,9 @@ def generate_island_main() -> None:
     # 5. Cozy raised back terrace hill supporting the Band Castle (centered around iy=210..330)
     terrace = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     td = ImageDraw.Draw(terrace)
-    td.ellipse([540 * ss, 152 * ss, 1060 * ss, 360 * ss], fill=(74, 158, 54, 160))
-    terrace = terrace.filter(ImageFilter.GaussianBlur(radius=6 * ss))
+    td.ellipse([520 * ss, 150 * ss, 1080 * ss, 368 * ss], fill=(56, 128, 42, 175))
+    td.ellipse([610 * ss, 204 * ss, 990 * ss, 312 * ss], fill=(44, 102, 34, 110))
+    terrace = terrace.filter(ImageFilter.GaussianBlur(radius=9 * ss))
     c.alpha_composite(terrace)
     hill_pts = smooth_closed_curve([
         (560 * ss, 275 * ss),
@@ -740,48 +807,99 @@ def generate_island_main() -> None:
         (925 * ss, 325 * ss),
         (675 * ss, 325 * ss),
     ])
-    draw_outlined_gradient_poly(c, hill_pts, (182, 238, 106), (114, 206, 76), outline_w=5 * ss, outline_color=(58, 118, 42, 200))
+    draw_outlined_gradient_poly(c, hill_pts, (186, 240, 108), (112, 204, 74), outline_w=5 * ss, outline_color=(56, 114, 40, 210))
 
-    # 6. Warm sunlit meadow stage glow & subtle stepping-stone dirt path loop
-    meadow_glow = radial_glow((W, H), (800 * ss, 470 * ss), 520 * ss, (238, 255, 148), max_alpha=68)
+    # Soft cliff-lip bevel shading right inside lower meadow rim
+    rim_shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    rsd = ImageDraw.Draw(rim_shade)
+    rsd.arc([78 * ss, 176 * ss, 1522 * ss, 706 * ss], start=10, end=170, fill=(48, 122, 42, 115), width=26 * ss)
+    rim_shade = rim_shade.filter(ImageFilter.GaussianBlur(radius=8 * ss))
+    c.alpha_composite(rim_shade)
+
+    # 6. Warm sunlit meadow stage glow & lush curved stepping-stone path network
+    meadow_glow = radial_glow((W, H), (800 * ss, 470 * ss), 540 * ss, (242, 255, 152), max_alpha=76)
     c.alpha_composite(meadow_glow)
 
-    # Subtle cozy dirt path connecting Castle, Bakery, Nursery & front stage
+    # Soft sandy path bed linking Castle -> Bakery / Nursery / center stage
+    path_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pld = ImageDraw.Draw(path_layer)
+    pld.line([(235 * ss, 330 * ss), (440 * ss, 360 * ss), (640 * ss, 344 * ss), (800 * ss, 316 * ss),
+              (960 * ss, 344 * ss), (1160 * ss, 360 * ss), (1365 * ss, 330 * ss)],
+             fill=(226, 198, 140, 115), width=52 * ss, joint="curve")
+    pld.line([(800 * ss, 316 * ss), (800 * ss, 495 * ss)],
+             fill=(228, 200, 144, 125), width=64 * ss)
+    path_layer = path_layer.filter(ImageFilter.GaussianBlur(radius=6 * ss))
+    c.alpha_composite(path_layer)
+
     stones = [
-        (800, 320, 62, 26), (720, 344, 48, 22), (880, 344, 48, 22),
-        (615, 360, 42, 20), (985, 360, 42, 20),
-        (455, 376, 46, 22), (1145, 376, 46, 22),
-        (320, 385, 58, 25), (1280, 385, 58, 25),
-        # Center musical stage ring stones
-        (800, 485, 128, 52),
+        # Castle -> Bakery left curve
+        (718, 338, 42, 19), (622, 356, 38, 17), (526, 362, 40, 18),
+        (430, 354, 42, 19), (336, 342, 44, 20), (242, 326, 48, 21),
+        # Castle -> Nursery right curve
+        (882, 338, 42, 19), (978, 356, 38, 17), (1074, 362, 40, 18),
+        (1170, 354, 42, 19), (1264, 342, 44, 20), (1358, 326, 48, 21),
+        # Castle -> center stage front walk
+        (800, 322, 54, 23), (800, 378, 46, 20), (800, 428, 52, 22),
+        # Center musical stage ring stone patio
+        (800, 496, 136, 54),
+        # Side meadow accents
+        (600, 560, 36, 16), (1000, 560, 36, 16),
     ]
     for sx, sy, srx, sry in stones:
-        c_top = (232, 204, 152, 165) if srx < 90 else (238, 212, 158, 115)
-        d.ellipse([(sx - srx) * ss, (sy - sry) * ss, (sx + srx) * ss, (sy + sry) * ss], fill=c_top, outline=(168, 134, 86, 120), width=3 * ss)
+        alpha_ellipse(c, [(sx - srx) * ss, (sy - sry + 3) * ss, (sx + srx) * ss, (sy + sry + 3) * ss], (136, 114, 76, 95))
+        c_top = (242, 218, 166, 215) if srx < 90 else (246, 224, 176, 155)
+        alpha_ellipse(c, [(sx - srx) * ss, (sy - sry) * ss, (sx + srx) * ss, (sy + sry) * ss], c_top)
+        alpha_ellipse(c, [(sx - srx * 0.65) * ss, (sy - sry * 0.68) * ss, (sx + srx * 0.25) * ss, (sy - sry * 0.05) * ss], (255, 248, 214, 135))
 
-    # Tiny hand-painted grass tufts & sunny wildflowers strictly along the edges (keep pads clear!)
+    # Painted musical treble ring outline subtly inlaid on center stage stone!
+    alpha_arc(c, [680 * ss, 448 * ss, 920 * ss, 544 * ss], 0, 360, (196, 158, 92, 135), 4 * ss)
+    alpha_arc(c, [704 * ss, 458 * ss, 896 * ss, 534 * ss], 0, 360, (255, 236, 162, 115), 3 * ss)
+
+    # Lush scattered painted grass tuft clusters across the sunlit meadow
+    tuft_spots = [
+        (160, 435), (275, 488), (205, 578), (340, 622), (485, 678), (645, 706),
+        (955, 706), (1115, 678), (1260, 622), (1395, 578), (1325, 488), (1440, 435),
+        (415, 290), (535, 250), (1065, 250), (1185, 290), (350, 430), (1250, 430),
+        (560, 455), (1040, 455), (710, 648), (890, 648), (470, 560), (1130, 560),
+    ]
+    for tx, ty in tuft_spots:
+        px, py = tx * ss, ty * ss
+        for bx, bh, tilt in [(-11, 18, -7), (0, 24, 2), (11, 17, 8)]:
+            d.polygon([
+                (px + (bx - 4) * ss, py + 4 * ss),
+                (px + (bx + tilt) * ss, py - bh * ss),
+                (px + (bx + 4) * ss, py + 4 * ss),
+            ], fill=(64, 158, 48, 255))
+            d.polygon([
+                (px + (bx - 1) * ss, py + 3 * ss),
+                (px + (bx + tilt) * ss, py - (bh - 3) * ss),
+                (px + (bx + 2) * ss, py + 3 * ss),
+            ], fill=(134, 218, 76, 255))
+
+    # Rich meadow daisies & colorful wildflowers framing the plateau edges
     edge_flowers = [
-        (170, 390, (255, 222, 72)), (220, 505, (255, 142, 102)), (295, 620, (255, 238, 140)),
-        (1420, 395, (255, 148, 108)), (1375, 515, (255, 226, 78)), (1300, 625, (255, 240, 156)),
-        (400, 668, (255, 226, 86)), (1205, 668, (255, 146, 98)), (800, 702, (255, 244, 180)),
+        (170, 390, (255, 222, 72)), (220, 505, (255, 142, 102)), (295, 620, (255, 246, 220)),
+        (1420, 395, (255, 148, 108)), (1375, 515, (255, 226, 78)), (1300, 625, (255, 248, 226)),
+        (400, 668, (255, 226, 86)), (1205, 668, (255, 146, 98)), (800, 706, (255, 248, 218)),
         (600, 198, (255, 226, 86)), (998, 196, (255, 156, 108)),
+        (305, 385, (255, 248, 226)), (1295, 385, (255, 228, 88)),
+        (455, 610, (148, 214, 255)), (1145, 610, (255, 186, 128)),
+        (690, 290, (255, 246, 220)), (910, 290, (255, 226, 84)),
     ]
     for fx, fy, fcol in edge_flowers:
         px, py = fx * ss, fy * ss
-        # tuft blades
         for bx in (-14, 0, 14):
             d.polygon([
                 (px + bx * ss - 4 * ss, py + 6 * ss),
                 (px + bx * ss + rng.uniform(-6, 6) * ss, py - 18 * ss),
                 (px + bx * ss + 4 * ss, py + 6 * ss),
             ], fill=(66, 154, 48, 255))
-        # tiny blossom
         for a in range(5):
             ang = a * math.tau / 5.0
             bx = px + math.cos(ang) * 9 * ss
             by = py - 8 * ss + math.sin(ang) * 7 * ss
             d.ellipse([bx - 5 * ss, by - 5 * ss, bx + 5 * ss, by + 5 * ss], fill=fcol + (255,), outline=INK, width=2 * ss)
-        d.ellipse([px - 4 * ss, py - 12 * ss, px + 4 * ss, py - 4 * ss], fill=(255, 250, 220, 255))
+        d.ellipse([px - 4 * ss, py - 12 * ss, px + 4 * ss, py - 4 * ss], fill=(255, 206, 56, 255))
 
     # Hanging lush vines draping down the front cliff sides
     vine_xs = [245, 365, 515, 675, 925, 1095, 1235, 1365]
@@ -881,6 +999,10 @@ def draw_castle(c: Image.Image, W: int, ss: int) -> None:
     keep = [(168 * ss, 200 * ss), (344 * ss, 200 * ss), (358 * ss, 452 * ss), (154 * ss, 452 * ss)]
     draw_outlined_gradient_poly(c, keep, (255, 244, 220), (224, 194, 154), outline_w=ow)
 
+    # Warm window ambient blooms behind castle windows
+    c.alpha_composite(radial_glow((W, W), (256 * ss, 266 * ss), 68 * ss, (255, 242, 168), max_alpha=95))
+    c.alpha_composite(radial_glow((W, W), (256 * ss, 392 * ss), 82 * ss, (255, 206, 98), max_alpha=80))
+
     # Scalloped golden-orange main dome roof
     roof_main = smooth_closed_curve([
         (140 * ss, 212 * ss),
@@ -890,22 +1012,43 @@ def draw_castle(c: Image.Image, W: int, ss: int) -> None:
         (372 * ss, 212 * ss),
         (256 * ss, 234 * ss),
     ])
-    draw_outlined_gradient_poly(c, roof_main, (255, 192, 68), (228, 108, 40), outline_w=ow)
+    draw_outlined_gradient_poly(c, roof_main, (255, 196, 72), (222, 102, 38), outline_w=ow)
+    # Mask warm shingle arcs inside roof dome
+    rm_mask = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(rm_mask).polygon(roof_main, fill=255)
+    sh = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    shd = ImageDraw.Draw(sh)
+    for row_y, rx_step in [(116, 26), (146, 30), (176, 34), (204, 36)]:
+        for sx in range(136, 380, rx_step):
+            off = (rx_step // 2) if ((row_y // 30) % 2 == 1) else 0
+            shd.arc([(sx + off) * ss, (row_y - 12) * ss, (sx + off + rx_step) * ss, (row_y + 12) * ss],
+                    0, 180, fill=(142, 58, 22, 145), width=3 * ss)
+    shd.arc([168 * ss, 86 * ss, 332 * ss, 196 * ss], 195, 268, fill=(255, 244, 188, 165), width=8 * ss)
+    sh.putalpha(Image.fromarray(np.minimum(np.asarray(sh.split()[3]), np.asarray(rm_mask))))
+    c.alpha_composite(sh)
+    d.line(list(roof_main) + [roof_main[0]], fill=INK, width=ow, joint="curve")
+
     # Golden treble-note crown finial
     d.ellipse([240 * ss, 40 * ss, 272 * ss, 72 * ss], fill=(255, 222, 86, 255), outline=INK, width=4 * ss)
+    alpha_ellipse(c, [246 * ss, 46 * ss, 256 * ss, 56 * ss], (255, 252, 232, 235))
 
     # Grand glowing arched musical-note doorway
     d.rounded_rectangle([206 * ss, 322 * ss, 306 * ss, 452 * ss], radius=48 * ss, fill=(118, 68, 36, 255), outline=INK, width=ow)
     d.rounded_rectangle([218 * ss, 334 * ss, 294 * ss, 448 * ss], radius=38 * ss, fill=(255, 208, 92, 255), outline=INK, width=3 * ss)
+    alpha_ellipse(c, [224 * ss, 344 * ss, 288 * ss, 412 * ss], (255, 246, 186, 145))
     draw_eighth_note(d, 256 * ss, 402 * ss, 22 * ss, (132, 74, 34, 255), angle_deg=-6, outline_w=2 * ss)
 
     # Upper rose window with musical heart glow
     d.ellipse([224 * ss, 234 * ss, 288 * ss, 298 * ss], fill=(64, 196, 210, 255), outline=INK, width=ow)
     d.ellipse([236 * ss, 246 * ss, 276 * ss, 286 * ss], fill=(255, 242, 168, 255), outline=INK, width=3 * ss)
+    alpha_ellipse(c, [242 * ss, 252 * ss, 256 * ss, 266 * ss], (255, 255, 244, 225))
 
-    # Decorative stone brick dabs
-    for bx, by in [(184, 360), (322, 346), (178, 412), (326, 408)]:
-        d.rounded_rectangle([bx * ss, by * ss, (bx + 22) * ss, (by + 12) * ss], radius=3 * ss, fill=(204, 174, 134, 170))
+    # Textured warm stone bricks + cozy flowering base shrubs
+    for bx, by in [(182, 356), (320, 344), (176, 404), (324, 398), (192, 314), (308, 316), (132, 356), (358, 364)]:
+        d.rounded_rectangle([bx * ss, by * ss, (bx + 26) * ss, (by + 13) * ss], radius=4 * ss, fill=(204, 168, 124, 255), outline=(156, 118, 78, 160), width=2 * ss)
+    for fx, fy, fc in [(112, 442, (255, 222, 82)), (140, 450, (255, 142, 92)), (372, 450, (255, 222, 82)), (400, 442, (255, 142, 92))]:
+        d.ellipse([(fx - 18) * ss, (fy - 14) * ss, (fx + 18) * ss, (fy + 10) * ss], fill=(72, 168, 56, 255), outline=INK, width=3 * ss)
+        d.ellipse([(fx - 7) * ss, (fy - 10) * ss, (fx + 7) * ss, (fy + 2) * ss], fill=fc + (255,), outline=INK, width=2 * ss)
 
 
 def draw_bakery(c: Image.Image, W: int, ss: int) -> None:
@@ -964,11 +1107,18 @@ def draw_bakery(c: Image.Image, W: int, ss: int) -> None:
     ])
     draw_outlined_gradient_poly(c, flame, (255, 244, 158), (244, 108, 36), outline_w=3 * ss)
 
-    # Side display window with golden pão de queijo rolls
+    # Warm hearth glow spilling gently around oven door
+    c.alpha_composite(radial_glow((W, W), (256 * ss, 392 * ss), 96 * ss, (255, 194, 72), max_alpha=110))
+    # Side display window with golden pão de queijo rolls + window boxes
     d.rounded_rectangle([126 * ss, 324 * ss, 180 * ss, 378 * ss], radius=12 * ss, fill=(255, 234, 168, 255), outline=INK, width=4 * ss)
     d.rounded_rectangle([332 * ss, 324 * ss, 386 * ss, 378 * ss], radius=12 * ss, fill=(255, 234, 168, 255), outline=INK, width=4 * ss)
+    for wx in (142, 164, 348, 370):
+        d.ellipse([(wx - 9) * ss, 358 * ss, (wx + 9) * ss, 374 * ss], fill=(244, 178, 62, 255), outline=INK, width=2 * ss)
     d.rounded_rectangle([118 * ss, 372 * ss, 188 * ss, 388 * ss], radius=5 * ss, fill=(142, 86, 46, 255), outline=INK, width=4 * ss)
     d.rounded_rectangle([324 * ss, 372 * ss, 394 * ss, 388 * ss], radius=5 * ss, fill=(142, 86, 46, 255), outline=INK, width=4 * ss)
+    for fx, fy, fc in [(126, 444, (255, 148, 86)), (386, 444, (255, 224, 78))]:
+        d.ellipse([(fx - 20) * ss, (fy - 14) * ss, (fx + 20) * ss, (fy + 10) * ss], fill=(74, 172, 58, 255), outline=INK, width=3 * ss)
+        d.ellipse([(fx - 8) * ss, (fy - 11) * ss, (fx + 8) * ss, (fy + 3) * ss], fill=fc + (255,), outline=INK, width=2 * ss)
 
 
 def draw_nursery(c: Image.Image, W: int, ss: int) -> None:
@@ -1034,6 +1184,88 @@ def draw_nursery(c: Image.Image, W: int, ss: int) -> None:
     straw.putalpha(Image.fromarray(np.minimum(np.asarray(straw.split()[3]), np.asarray(nf_mask))))
     c.alpha_composite(straw)
     d.line(list(nest_front) + [nest_front[0]], fill=INK, width=ow, joint="curve")
+    # Cozy floral accents on nursery turf base
+    for fx, fy, fc in [(118, 446, (255, 226, 86)), (144, 456, (255, 148, 96)), (368, 456, (142, 218, 255)), (396, 446, (255, 226, 86))]:
+        d.ellipse([(fx - 14) * ss, (fy - 10) * ss, (fx + 14) * ss, (fy + 8) * ss], fill=(68, 168, 54, 255), outline=INK, width=3 * ss)
+        d.ellipse([(fx - 6) * ss, (fy - 8) * ss, (fx + 6) * ss, (fy + 4) * ss], fill=fc + (255,), outline=INK, width=2 * ss)
+
+
+def draw_treat_pao_de_queijo(c: Image.Image, W: int, ss: int) -> None:
+    """Cluster of 3 warm toasted Brazilian Pão de Queijo cheese-bread rolls with golden star."""
+    d = ImageDraw.Draw(c)
+    ow = 6 * ss
+    c.alpha_composite(radial_glow((W, W), (128 * ss, 138 * ss), 108 * ss, (255, 224, 118), max_alpha=95))
+    for bx, by, bw, bh in [(78, 116, 56, 46), (178, 120, 56, 46)]:
+        roll = smooth_closed_curve([
+            ((bx - bw) * ss, (by + 20) * ss), ((bx - bw * 0.85) * ss, (by - bh * 0.7) * ss),
+            (bx * ss, (by - bh) * ss), ((bx + bw * 0.85) * ss, (by - bh * 0.7) * ss),
+            ((bx + bw) * ss, (by + 20) * ss), (bx * ss, (by + bh * 0.7) * ss),
+        ])
+        draw_outlined_gradient_poly(c, roll, (255, 224, 120), (220, 132, 42), outline_w=ow)
+        alpha_ellipse(c, [(bx - 22) * ss, (by - 28) * ss, (bx + 4) * ss, (by - 10) * ss], (255, 250, 222, 185))
+    hero = smooth_closed_curve([
+        (56 * ss, 178 * ss), (64 * ss, 118 * ss), (128 * ss, 86 * ss),
+        (192 * ss, 118 * ss), (200 * ss, 178 * ss), (168 * ss, 212 * ss), (88 * ss, 212 * ss),
+    ])
+    draw_outlined_gradient_poly(c, hero, (255, 232, 132), (226, 138, 42), outline_w=ow)
+    for sx, sy, sr in [(98, 134, 12), (162, 138, 11), (126, 186, 12)]:
+        alpha_ellipse(c, [(sx - sr) * ss, (sy - sr * 0.65) * ss, (sx + sr) * ss, (sy + sr * 0.65) * ss], (208, 112, 28, 140))
+    alpha_arc(c, [78 * ss, 102 * ss, 168 * ss, 162 * ss], 195, 280, (255, 252, 232, 215), 9 * ss)
+    draw_sparkle(d, 198 * ss, 58 * ss, 20 * ss, (255, 238, 118, 255), outline_w=3 * ss)
+    draw_sparkle(d, 56 * ss, 66 * ss, 13 * ss, (255, 246, 176, 255), outline_w=2 * ss)
+
+
+def draw_treat_brigadeiro(c: Image.Image, W: int, ss: int) -> None:
+    """Plush Brazilian chocolate Brigadeiro truffle in pleated cup with rainbow sprinkles & star spark."""
+    d = ImageDraw.Draw(c)
+    ow = 6 * ss
+    c.alpha_composite(radial_glow((W, W), (128 * ss, 126 * ss), 108 * ss, (255, 216, 128), max_alpha=90))
+    cup = [(66 * ss, 142 * ss), (190 * ss, 142 * ss), (174 * ss, 216 * ss), (82 * ss, 216 * ss)]
+    draw_outlined_gradient_poly(c, cup, (78, 202, 206), (34, 134, 152), outline_w=ow)
+    for rx in range(88, 176, 18):
+        d.line([(rx * ss, 146 * ss), ((rx + (rx - 128) * -0.14) * ss, 212 * ss)], fill=(26, 92, 108, 185), width=3 * ss)
+    dome = smooth_closed_curve([
+        (54 * ss, 142 * ss), (62 * ss, 86 * ss), (128 * ss, 56 * ss),
+        (194 * ss, 86 * ss), (202 * ss, 142 * ss), (128 * ss, 162 * ss),
+    ])
+    draw_outlined_gradient_poly(c, dome, (124, 72, 46), (62, 32, 20), outline_w=ow)
+    alpha_arc(c, [78 * ss, 72 * ss, 174 * ss, 134 * ss], 195, 278, (218, 168, 136, 180), 9 * ss)
+    sprinkles = [
+        (96, 96, -24, (255, 218, 72)), (128, 78, 18, (255, 132, 92)), (158, 96, 32, (112, 224, 142)),
+        (82, 124, 12, (255, 246, 220)), (114, 118, -32, (112, 198, 255)), (144, 122, 22, (255, 214, 72)),
+        (174, 124, -18, (255, 138, 102)), (132, 142, 8, (255, 246, 220)),
+    ]
+    for sx, sy, ang, scol in sprinkles:
+        dx = math.cos(math.radians(ang)) * 10 * ss
+        dy = math.sin(math.radians(ang)) * 10 * ss
+        d.line([(sx * ss - dx, sy * ss - dy), (sx * ss + dx, sy * ss + dy)], fill=INK, width=10 * ss)
+        d.line([(sx * ss - dx, sy * ss - dy), (sx * ss + dx, sy * ss + dy)], fill=scol + (255,), width=5 * ss)
+    draw_sparkle(d, 194 * ss, 58 * ss, 20 * ss, (255, 238, 118, 255), outline_w=3 * ss)
+    draw_sparkle(d, 58 * ss, 70 * ss, 13 * ss, (255, 246, 176, 255), outline_w=2 * ss)
+
+
+def draw_treat_bolo_familia(c: Image.Image, W: int, ss: int) -> None:
+    """Festive 2-tier vanilla/strawberry-coral/gold celebration cake with glowing note candles."""
+    d = ImageDraw.Draw(c)
+    ow = 6 * ss
+    c.alpha_composite(radial_glow((W, W), (128 * ss, 118 * ss), 112 * ss, (255, 224, 128), max_alpha=95))
+    d.ellipse([36 * ss, 196 * ss, 220 * ss, 226 * ss], fill=(238, 246, 252, 255), outline=INK, width=ow)
+    b1 = [(52 * ss, 142 * ss), (204 * ss, 142 * ss), (204 * ss, 206 * ss), (52 * ss, 206 * ss)]
+    draw_outlined_gradient_poly(c, b1, (255, 238, 196), (238, 196, 126), outline_w=ow)
+    d.rectangle([55 * ss, 172 * ss, 201 * ss, 186 * ss], fill=(244, 118, 92, 255))
+    for fx in range(60, 204, 24):
+        d.ellipse([(fx - 12) * ss, 134 * ss, (fx + 12) * ss, 158 * ss], fill=(255, 138, 108, 255), outline=INK, width=3 * ss)
+    t1 = [(78 * ss, 94 * ss), (178 * ss, 94 * ss), (178 * ss, 142 * ss), (78 * ss, 142 * ss)]
+    draw_outlined_gradient_poly(c, t1, (255, 212, 112), (238, 152, 58), outline_w=ow)
+    for fx in range(84, 178, 22):
+        d.ellipse([(fx - 11) * ss, 88 * ss, (fx + 11) * ss, 110 * ss], fill=(255, 250, 236, 255), outline=INK, width=3 * ss)
+    for cx, col in [(106, (72, 196, 222)), (150, (255, 138, 92))]:
+        d.rounded_rectangle([(cx - 6) * ss, 56 * ss, (cx + 6) * ss, 92 * ss], radius=3 * ss, fill=col + (255,), outline=INK, width=3 * ss)
+        c.alpha_composite(radial_glow((W, W), (cx * ss, 44 * ss), 22 * ss, (255, 230, 108), max_alpha=155))
+        d.ellipse([(cx - 6) * ss, 36 * ss, (cx + 6) * ss, 54 * ss], fill=(255, 228, 86, 255), outline=INK, width=2 * ss)
+    draw_eighth_note(d, 128 * ss, 58 * ss, 15 * ss, (255, 222, 82, 255), angle_deg=-8, outline_w=2 * ss)
+    draw_sparkle(d, 206 * ss, 66 * ss, 16 * ss, (255, 240, 132, 255), outline_w=2 * ss)
+    draw_sparkle(d, 50 * ss, 76 * ss, 13 * ss, (255, 248, 196, 255), outline_w=2 * ss)
 
 
 # ---------------------------------------------------------------------------
@@ -1405,9 +1637,10 @@ def main() -> None:
         generate_sing_from_idle(cid, cr["accentColor"])
         print(f"[SING] public/assets/sprites/{cid}_sing.png")
 
-    # 2. World backdrop & floating island
+    # 2. World backdrop, drifting clouds & floating island
     generate_sky_backdrop()
-    print("[OK] public/assets/island/sky_backdrop.png")
+    generate_clouds()
+    print("[OK] public/assets/island/sky_backdrop.png, cloud_1.png, cloud_2.png")
     generate_island_main()
     print("[OK] public/assets/island/island_main.png")
 
@@ -1434,10 +1667,13 @@ def main() -> None:
     render_supersampled(512, 3, draw_flowering_bush, ISLAND_DIR / "flowering_bush.png", anchor="bottom")
     print("[OK] 5 decorations + 2 obstacles")
 
-    # 6. Currency icons (256x256 @ 4x)
+    # 6. Currency & distinct Bakery recipe icons (256x256 @ 4x)
     render_supersampled(256, 4, draw_coin, ISLAND_DIR / "coin.png", anchor="center")
     render_supersampled(256, 4, draw_treat, ISLAND_DIR / "treat.png", anchor="center")
-    print("[OK] coin.png, treat.png")
+    render_supersampled(256, 4, draw_treat_pao_de_queijo, ISLAND_DIR / "treat_pao_de_queijo.png", anchor="center")
+    render_supersampled(256, 4, draw_treat_brigadeiro, ISLAND_DIR / "treat_brigadeiro.png", anchor="center")
+    render_supersampled(256, 4, draw_treat_bolo_familia, ISLAND_DIR / "treat_bolo_familia.png", anchor="center")
+    print("[OK] coin.png, treat.png, treat_pao_de_queijo.png, treat_brigadeiro.png, treat_bolo_familia.png")
 
     # 7. App Icons compositing real Nano Banana Nico & Frida
     generate_app_icons()

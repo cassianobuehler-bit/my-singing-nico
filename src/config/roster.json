@@ -370,7 +370,7 @@
       "treats": 3,
       "bakeSeconds": 5,
       "xp": 15,
-      "icon": "assets/island/treat.png"
+      "icon": "assets/island/treat_pao_de_queijo.png"
     },
     {
       "id": "brigadeiro",
@@ -380,7 +380,7 @@
       "treats": 8,
       "bakeSeconds": 10,
       "xp": 35,
-      "icon": "assets/island/treat.png"
+      "icon": "assets/island/treat_brigadeiro.png"
     },
     {
       "id": "bolo_familia",
@@ -390,7 +390,7 @@
       "treats": 18,
       "bakeSeconds": 15,
       "xp": 75,
-      "icon": "assets/island/treat.png"
+      "icon": "assets/island/treat_bolo_familia.png"
     }
   ],
   "decorations": [
