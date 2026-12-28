@@ -1901,3 +1901,42 @@
     height: 98px;
   }
 }
+
+/* ============================================================================
+   14. Optional Read-Only Debug Telemetry Overlay (?debug=1 ONLY)
+   ============================================================================ */
+.msn-debug-telemetry {
+  position: fixed;
+  left: calc(10px + var(--safe-left));
+  bottom: calc(82px + var(--safe-bottom));
+  margin: 0;
+  padding: 7px 10px;
+  max-width: min(460px, calc(100vw - 20px));
+  border-radius: 12px;
+  border: 2px solid var(--wood-dark);
+  background: rgba(52, 31, 14, 0.86);
+  color: #fff6dc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 11px;
+  line-height: 1.38;
+  white-space: pre-wrap;
+  word-break: break-word;
+  pointer-events: none;
+  z-index: 95;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+@media (max-width: 600px) {
+  .msn-debug-telemetry {
+    bottom: calc(74px + var(--safe-bottom));
+    font-size: 10px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .msn-debug-telemetry {
+    bottom: calc(56px + var(--safe-bottom));
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+}

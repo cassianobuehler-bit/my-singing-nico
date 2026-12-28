@@ -527,10 +527,39 @@ export function createUI(
   renderFromSnapshot(controller.getSnapshot());
   rafId = window.requestAnimationFrame(tickFrame);
 
+  // Optional ?debug=1 read-only telemetry overlay for automated live-browser QA
+  const debugEnabled = new URLSearchParams(window.location.search).get('debug') === '1';
+  let debugEl: HTMLPreElement | null = null;
+  let debugIntervalId: number | null = null;
+  if (debugEnabled) {
+    debugEl = document.createElement('pre');
+    debugEl.id = 'msn-debug-telemetry';
+    debugEl.className = 'msn-debug-telemetry';
+    debugEl.setAttribute('aria-label', 'Debug Telemetry');
+    shell.appendChild(debugEl);
+
+    const renderDebug = () => {
+      if (!debugEl) return;
+      const d = window.__DEBUG__ ?? controller.getDebugTelemetry();
+      const totalStems = controller.roster.creatures.length;
+      const activeList = d.activeVoices.length ? d.activeVoices.join(',') : '-';
+      const queuedList = d.queuedVoices.length ? d.queuedVoices.join(',') : '-';
+      debugEl.textContent = [
+        `bpm=${d.bpm} transport=${d.transportState} unlocked=${d.audioUnlocked} party=${d.danceParty} muted=${d.masterMuted}`,
+        `active(${d.activeVoices.length})=[${activeList}]`,
+        `queued(${d.queuedVoices.length})=[${queuedList}] stems=${d.loadedStems.length}/${totalStems}`,
+        `peakDb=${Number.isFinite(d.peakDb) ? d.peakDb.toFixed(1) : '-inf'} fps=${d.fps} coins=${d.coins} treats=${d.treats} lv=${d.level} unlocked=${d.unlockedCount} placed=${d.placedCount}`,
+      ].join('\n');
+    };
+    renderDebug();
+    debugIntervalId = window.setInterval(renderDebug, 400);
+  }
+
   return () => {
     disposed = true;
     window.cancelAnimationFrame(rafId);
     if (toastTimeoutId !== null) window.clearTimeout(toastTimeoutId);
+    if (debugIntervalId !== null) window.clearInterval(debugIntervalId);
     unsub();
     for (const evtName of BLOCKED_CANVAS_EVENTS) {
       shell.removeEventListener(evtName, stopCanvasLeak);
