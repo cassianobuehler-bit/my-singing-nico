@@ -1,0 +1,16 @@
+# Private local family source assets (do not commit or push)
+family_photos/
+family_audio/
+*.docx
+
+# macOS
+.DS_Store
+
+# Node / Web build artifacts
+node_modules/
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
