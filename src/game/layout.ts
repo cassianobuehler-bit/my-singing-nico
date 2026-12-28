@@ -26,6 +26,7 @@ export interface BuildingSpot {
   width: number;
   height: number;
   hitRadius: number;
+  labelOffsetY?: number;
   assetKey: string;
   assetPath: string;
 }
@@ -39,6 +40,7 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
     width: 268,
     height: 238,
     hitRadius: 112,
+    labelOffsetY: -124,
     assetKey: 'building_castle',
     assetPath: 'assets/island/castle.png',
   },
@@ -75,7 +77,7 @@ export const BUILDING_SPOTS: Record<BuildingId, BuildingSpot> = {
  */
 export const PLACEMENT_PADS: PlacementPad[] = [
   // Mid row (5 stage pads — center hero Nico flanked by Dad & Frida)
-  { index: 0, x: 800, y: 526, row: 'mid', isStage: true }, // Nico
+  { index: 0, x: 800, y: 544, row: 'mid', isStage: true }, // Nico
   { index: 1, x: 612, y: 514, row: 'mid', isStage: true }, // Cassiano
   { index: 2, x: 988, y: 514, row: 'mid', isStage: true }, // Frida
   { index: 4, x: 1188, y: 502, row: 'mid', isStage: true }, // Hermes

@@ -66,6 +66,7 @@ interface CreatureChannel {
   level: number;
   energy: number;
   scheduledQueueEventId: number | null;
+  fallbackQueueTimerId: number | null;
 }
 
 export class SoundEngine implements ISoundEngine {
@@ -202,6 +203,7 @@ export class SoundEngine implements ISoundEngine {
         level: 1,
         energy: 0,
         scheduledQueueEventId: null,
+        fallbackQueueTimerId: null,
       };
       this.channels.set(c.id, ch);
 
@@ -584,10 +586,30 @@ export class SoundEngine implements ISoundEngine {
       } else if (!wasPlaced) {
         this.cancelScheduledQueue(ch);
         ch.queued = false;
+      } else if (ch.queued && !transportRunning) {
+        // Never leave a creature stuck queued when Transport is stopped/paused
+        this.commitQueuedChannel(ch, false);
       }
     }
 
     this.applyAllChannelGains();
+  }
+
+  private commitQueuedChannel(ch: CreatureChannel, playConfirmSfx = true): void {
+    this.cancelScheduledQueue(ch);
+    if (this.disposed || !ch.placed || !ch.queued) return;
+    ch.queued = false;
+    this.applyChannelGain(ch, 0.04);
+    if (playConfirmSfx) {
+      this.playSfx('place');
+    }
+    for (const cb of this.queueListeners) {
+      try {
+        cb(ch.id);
+      } catch (e) {
+        console.warn('[SoundEngine] Queue listener error:', e);
+      }
+    }
   }
 
   private queueChannelForNextBar(ch: CreatureChannel): void {
@@ -598,18 +620,17 @@ export class SoundEngine implements ISoundEngine {
     const transport = Tone.getTransport();
     ch.scheduledQueueEventId = transport.scheduleOnce(() => {
       ch.scheduledQueueEventId = null;
-      if (this.disposed || !ch.placed) return;
-      ch.queued = false;
-      this.applyChannelGain(ch, 0.04);
-      this.playSfx('place');
-      for (const cb of this.queueListeners) {
-        try {
-          cb(ch.id);
-        } catch (e) {
-          console.warn('[SoundEngine] Queue listener error:', e);
-        }
-      }
+      this.commitQueuedChannel(ch, true);
     }, '@1m');
+
+    // Safe wall-clock fallback so backgrounded tabs / headless AudioContext never leave
+    // a creature stuck on "NEXT BAR ♪" beyond one full bar duration.
+    const beatsPerBar = this.roster.timeSignature?.[0] || 4;
+    const barMs = (beatsPerBar * 60_000) / Math.max(60, this.currentBpm);
+    ch.fallbackQueueTimerId = window.setTimeout(() => {
+      ch.fallbackQueueTimerId = null;
+      this.commitQueuedChannel(ch, true);
+    }, Math.max(250, Math.round(barMs + 250)));
   }
 
   private cancelScheduledQueue(ch: CreatureChannel): void {
@@ -620,6 +641,10 @@ export class SoundEngine implements ISoundEngine {
         // Already fired
       }
       ch.scheduledQueueEventId = null;
+    }
+    if (ch.fallbackQueueTimerId !== null) {
+      window.clearTimeout(ch.fallbackQueueTimerId);
+      ch.fallbackQueueTimerId = null;
     }
   }
 

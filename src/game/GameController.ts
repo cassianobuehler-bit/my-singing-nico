@@ -117,12 +117,33 @@ export class GameController implements IGameController {
       }
     });
 
-    // Periodic economy & timer tick
+    // Periodic economy, queue-state reconciliation & timer tick
     this.tickInterval = window.setInterval(() => {
       if (this.disposed) return;
       const changed = tickCoinGeneration(this.state, this.roster, Date.now());
+      let queueChanged = false;
+      if (!this.audioUnlocked) {
+        for (const c of this.state.creatures) {
+          if (c.queuedForNextBar) {
+            c.queuedForNextBar = false;
+            queueChanged = true;
+          }
+        }
+      } else {
+        const queuedById = new Map(
+          this.soundEngine.getVoiceStatuses().map((v) => [v.id, v.queued]),
+        );
+        for (const c of this.state.creatures) {
+          if (c.queuedForNextBar && !queuedById.get(c.id)) {
+            c.queuedForNextBar = false;
+            queueChanged = true;
+          }
+        }
+      }
       if (changed) {
         this.persistAndEmit();
+      } else if (queueChanged) {
+        this.emit();
       }
     }, 500);
   }

@@ -1,4 +1,9 @@
-const CACHE_NAME = 'my-singing-nico-v1';
+const CACHE_NAME = 'my-singing-nico-v2';
+
+function isHtmlContentType(response) {
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('text/html');
+}
 
 const APP_SHELL_ASSETS = [
   './',
@@ -100,18 +105,29 @@ self.addEventListener('fetch', (event) => {
 
   if (isCacheFirstAsset(url)) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request)
-          .then((response) => {
-            if (response && response.ok && response.type === 'basic') {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached && !isHtmlContentType(cached)) {
+            return cached;
+          }
+          if (cached && isHtmlContentType(cached)) {
+            cache.delete(request).catch(() => undefined);
+          }
+          return fetch(request)
+            .then((response) => {
+              if (response && response.ok && response.type === 'basic' && !isHtmlContentType(response)) {
+                const copy = response.clone();
+                cache.put(request, copy);
+                return response;
+              }
+              if (response && isHtmlContentType(response)) {
+                return new Response('', { status: 404, statusText: 'Not Found' });
+              }
+              return response;
+            })
+            .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
+        })
+      )
     );
   }
 });

@@ -701,7 +701,11 @@ export class IslandScene extends Phaser.Scene {
       const pillBg = this.add.graphics();
       pillBg.fillStyle(0x5b3719, 0.78);
       pillBg.fillRoundedRect(-pillW / 2, -16, pillW, 32, 16);
-      const labelPill = this.add.container(0, spot.height * 0.43, [pillBg, labelText]);
+      const labelPill = this.add.container(
+        0,
+        spot.labelOffsetY ?? spot.height * 0.43,
+        [pillBg, labelText],
+      );
       labelPill.setAlpha(0.92);
       container.add(labelPill);
 
@@ -1732,15 +1736,18 @@ export class IslandScene extends Phaser.Scene {
       const desiredLabelAlpha = cv.hovered || cv.dragging ? 1 : 0;
       cv.namePill.alpha += (desiredLabelAlpha - cv.namePill.alpha) * Math.min(1, dt * 12);
 
-      // Bobbing coin bubble & queued badge (kept tidy above head, never hiding castle)
+      // Bobbing coin bubble & queued badge (stacked cleanly so they never overlap)
+      const bubbleAnchorY = -Math.min(176, cv.displayHeight * 0.94 * lvScale) - 14;
       if (cv.coinBubble.visible) {
         cv.coinBubble.y =
-          -Math.min(176, cv.displayHeight * 0.94 * lvScale) -
-          14 +
-          Math.sin(this.elapsedSec * 4.6 + cv.phaseOffset) * 5;
+          bubbleAnchorY + Math.sin(this.elapsedSec * 4.6 + cv.phaseOffset) * 5;
       }
       if (cv.queueBadge.visible) {
-        cv.queueBadge.y = -cv.displayHeight * lvScale - 12 + Math.sin(this.elapsedSec * 6.5) * 5;
+        const stackOffset = cv.coinBubble.visible ? -40 : 0;
+        cv.queueBadge.y =
+          bubbleAnchorY +
+          stackOffset +
+          Math.sin(this.elapsedSec * 6.5 + cv.phaseOffset) * 4;
       }
     }
 
