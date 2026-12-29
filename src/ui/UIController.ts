@@ -547,7 +547,7 @@ export function createUI(
       debugEl.textContent = [
         `bpm=${d.bpm} transport=${d.transportState} unlocked=${d.audioUnlocked} party=${d.danceParty} muted=${d.masterMuted}`,
         `active(${d.activeVoices.length})=[${activeList}]`,
-        `queued(${d.queuedVoices.length})=[${queuedList}] stems=${d.loadedStems.length}/${totalStems}`,
+        `queued(${d.queuedVoices.length})=[${queuedList}] stems=${d.loadedStems.length}/${totalStems} sources=${d.activeSourceCount ?? 0}`,
         `peakDb=${Number.isFinite(d.peakDb) ? d.peakDb.toFixed(1) : '-inf'} fps=${d.fps} coins=${d.coins} treats=${d.treats} lv=${d.level} unlocked=${d.unlockedCount} placed=${d.placedCount}`,
       ].join('\n');
     };

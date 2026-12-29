@@ -632,6 +632,7 @@ export class GameController implements IGameController {
       activeVoices: this.soundEngine.getActiveVoices(),
       queuedVoices: statuses.filter((v) => v.queued).map((v) => v.id),
       loadedStems: this.soundEngine.getLoadedStemIds(),
+      activeSourceCount: this.soundEngine.getActiveSourceCount(),
       peakDb: this.soundEngine.getPeakDb(),
       coins: this.state.coins,
       treats: this.state.treats,

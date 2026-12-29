@@ -160,8 +160,36 @@ export interface BeatEvent {
   bar: number;
   beat: number;
   sixteenth: number;
+  stepIndex?: number;
   time: number;
   bpm: number;
+}
+
+export type DanceStyle = 'lead' | 'bass' | 'pup' | 'percussion' | 'harmony' | 'brass';
+
+export interface StemEnvelopeEntry {
+  danceStyle: DanceStyle;
+  quietBars: number;
+  steps: number[];
+  onsets: number[];
+}
+
+export interface StemEnvelopesConfig {
+  bpm: number;
+  loopBars: number;
+  stepsPerBar: number;
+  totalSteps: number;
+  creatures: Record<string, StemEnvelopeEntry>;
+}
+
+export interface SongPosition {
+  bar: number;
+  beat: number;
+  sixteenth: number;
+  stepIndex: number;
+  stepFloat: number;
+  beatFloat: number;
+  running: boolean;
 }
 
 export type SfxName = 'coin' | 'bake' | 'feed' | 'hatch' | 'place' | 'clear' | 'party' | 'tap' | 'levelup';
@@ -185,6 +213,8 @@ export interface ISoundEngine {
   getActiveVoices(): string[];
   getVoiceStatuses(): VoiceStatus[];
   getVoiceEnergy(id: string): number;
+  getSongPosition(): SongPosition;
+  getActiveSourceCount(): number;
   getPeakDb(): number;
   getLoadedStemIds(): string[];
   playSfx(name: SfxName): void;
@@ -231,6 +261,7 @@ export interface DebugTelemetry {
   activeVoices: string[];
   queuedVoices: string[];
   loadedStems: string[];
+  activeSourceCount: number;
   peakDb: number;
   coins: number;
   treats: number;

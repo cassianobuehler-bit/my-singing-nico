@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import stemEnvelopesData from '../config/stemEnvelopes.json';
 import type {
   BeatEvent,
   CreatureConfig,
@@ -8,6 +9,7 @@ import type {
   PlacedDecoration,
   PlacedObstacle,
   RosterConfig,
+  StemEnvelopesConfig,
 } from '../types';
 import {
   BUILDING_SPOTS,
@@ -55,7 +57,11 @@ interface CreatureVisual {
   solo: boolean;
   queuedForNextBar: boolean;
   pendingCoins: number;
-  singTimer: number;
+  smoothEnergy: number;
+  onsetPulse: number;
+  lastOnsetAtSec: number;
+  singHoldSec: number;
+  currentAngleDeg: number;
   bounceOffset: number;
   squashX: number;
   squashY: number;
@@ -173,6 +179,7 @@ export class IslandScene extends Phaser.Scene {
   private lastSkyW = 0;
   private lastSkyH = 0;
   private creatureById: Map<string, CreatureConfig>;
+  private readonly stemEnvelopes: StemEnvelopesConfig = stemEnvelopesData as StemEnvelopesConfig;
 
   constructor(
     roster: RosterConfig,
@@ -1029,10 +1036,11 @@ export class IslandScene extends Phaser.Scene {
     if (!this.sceneReady) return;
     this.spawnConfettiBurst(ISLAND_CENTER_X, 260, 56);
     for (const cv of this.creatureVisuals.values()) {
-      cv.singTimer = 1.6;
-      cv.bounceOffset = -28;
-      cv.squashX = 1.18;
-      cv.squashY = 0.84;
+      cv.singHoldSec = 1.6;
+      cv.onsetPulse = 1.0;
+      cv.bounceOffset = -18;
+      cv.squashX = 0.9;
+      cv.squashY = 1.12;
     }
   }
 
@@ -1205,7 +1213,11 @@ export class IslandScene extends Phaser.Scene {
       solo: c.solo,
       queuedForNextBar: Boolean(c.queuedForNextBar),
       pendingCoins: Math.floor(c.pendingCoins),
-      singTimer: 0,
+      smoothEnergy: 0,
+      onsetPulse: 0,
+      lastOnsetAtSec: -10,
+      singHoldSec: 0,
+      currentAngleDeg: 0,
       bounceOffset: 0,
       squashX: 1,
       squashY: 1,
@@ -1411,38 +1423,46 @@ export class IslandScene extends Phaser.Scene {
     this.lastBeatTime = performance.now();
     this.beatCount += 1;
 
-    // Gentle cozy building rhythm pulse
-    for (const bv of this.buildings.values()) {
-      bv.pulse = Math.max(bv.pulse, ev.beat === 0 ? 0.55 : 0.25);
+    // Buildings pulse gently ONLY on bar downbeats (eliminates 7.2 Hz jitter!)
+    if (ev.sixteenth === 0 && ev.beat === 0) {
+      for (const bv of this.buildings.values()) {
+        bv.pulse = Math.max(bv.pulse, 0.2);
+      }
     }
 
     const snap = this.lastSnapshot;
     const hasSolo = snap ? snap.creatures.some((c) => !c.stored && c.solo) : false;
+    const stepIndex = ev.stepIndex ?? ev.bar * 16 + ev.beat * 4 + ev.sixteenth;
 
     for (const cv of this.creatureVisuals.values()) {
       const resting = cv.muted || (hasSolo && !cv.solo);
       if (resting) continue;
 
       const energy = this.soundEngine.getVoiceEnergy(cv.id);
-      const isStrongBeat = ev.beat === 0 || ev.beat === 2;
-      const shouldHop = energy > 0.08 || isStrongBeat || this.dancePartyActive;
+      const env = this.stemEnvelopes.creatures?.[cv.id];
+      const hasOnsets = Boolean(env?.onsets && env.onsets.length > 0);
+      const isOnset = hasOnsets
+        ? env!.onsets.includes(stepIndex)
+        : ev.sixteenth === 0 && energy > 0.2;
 
-      if (shouldHop) {
-        const hopPower = this.dancePartyActive ? 1.55 : 0.85 + Math.min(0.65, energy * 0.9);
-        cv.bounceOffset = -16 * hopPower;
-        cv.squashX = 1.0 + 0.1 * hopPower;
-        cv.squashY = 1.0 - 0.1 * hopPower;
-        cv.singTimer = Math.max(cv.singTimer, ev.beat === 0 ? 0.42 : 0.26);
+      // Hard 270ms anti-jitter cooldown between musical onset pulses
+      if (isOnset && this.elapsedSec - cv.lastOnsetAtSec >= 0.27) {
+        cv.onsetPulse = Math.min(1, 0.55 + energy * 0.55);
+        cv.lastOnsetAtSec = this.elapsedSec;
+      }
 
-        // Musical note particle rising from active singing monsters!
-        if (ev.beat === 0 || (this.dancePartyActive && ev.beat % 2 === 0) || energy > 0.32) {
-          const pad = getPad(cv.padIndex);
-          this.spawnMusicNote(
-            pad.x + (Math.random() - 0.5) * 44,
-            pad.y - cv.displayHeight * 0.78 + this.islandBobY,
-            cv.cfg.accentColor,
-          );
-        }
+      // Floating musical note particles only on strong quarter beats while actively singing
+      if (
+        energy >= 0.22 &&
+        ev.sixteenth === 0 &&
+        (ev.beat === 0 || ev.beat === 2)
+      ) {
+        const pad = getPad(cv.padIndex);
+        this.spawnMusicNote(
+          pad.x + (Math.random() - 0.5) * 44,
+          pad.y - cv.displayHeight * 0.78 + this.islandBobY,
+          cv.cfg.accentColor,
+        );
       }
     }
   }
@@ -1452,9 +1472,11 @@ export class IslandScene extends Phaser.Scene {
     if (!cv) return;
     cv.queuedForNextBar = false;
     cv.queueBadge.setVisible(false);
-    cv.bounceOffset = -32;
-    cv.squashX = 1.22;
-    cv.squashY = 0.82;
+    cv.bounceOffset = -22;
+    cv.squashX = 0.88;
+    cv.squashY = 1.14;
+    cv.onsetPulse = 1.0;
+    cv.singHoldSec = 0.65;
     const pad = getPad(cv.padIndex);
     this.spawnSparkleBurst(pad.x, pad.y - 52 + this.islandBobY, 0xffd166, 14);
     this.spawnFloatingText(pad.x, pad.y - 128 + this.islandBobY, 'JOINED! ♪', '#fff5b7');
@@ -1675,40 +1697,127 @@ export class IslandScene extends Phaser.Scene {
       }
     }
 
-    // Update creatures
+    // Update creatures with smooth, continuous, role-specific musical dances
     const hasSolo = this.lastSnapshot
       ? this.lastSnapshot.creatures.some((c) => !c.stored && c.solo)
       : false;
     const isTransportPlaying = this.soundEngine.getTransportState() === 'started';
+    const songPos = this.soundEngine.getSongPosition();
+    const beatPhase = songPos.running ? songPos.beatFloat : this.elapsedSec * 1.8;
+    const partyMult = this.dancePartyActive ? 1.32 : 1.0;
 
     for (const cv of this.creatureVisuals.values()) {
       const pad = getPad(cv.padIndex);
       const resting = cv.muted || (hasSolo && !cv.solo);
-      const energy = isTransportPlaying && !resting ? this.soundEngine.getVoiceEnergy(cv.id) : 0;
+      const rawEnergy = isTransportPlaying && !resting ? this.soundEngine.getVoiceEnergy(cv.id) : 0;
 
-      // Smooth spring back to neutral squash & hop
-      cv.bounceOffset += (0 - cv.bounceOffset) * Math.min(1, dt * 11);
-      cv.squashX += (1 - cv.squashX) * Math.min(1, dt * 11);
-      cv.squashY += (1 - cv.squashY) * Math.min(1, dt * 11);
-      cv.singTimer = Math.max(0, cv.singTimer - dt);
+      // Smooth asymmetric energy follower & onset pulse decay
+      const smoothRate = rawEnergy > cv.smoothEnergy ? 8.5 : 4.2;
+      cv.smoothEnergy += (rawEnergy - cv.smoothEnergy) * Math.min(1, dt * smoothRate);
+      cv.onsetPulse *= Math.exp(-dt * 5.2);
 
-      // Idle breathing / subtle sleepy sway when resting
-      const breath = Math.sin(this.elapsedSec * (resting ? 1.8 : 3.4) + cv.phaseOffset);
-      const idleScaleY = 1 + breath * 0.025;
-      const idleScaleX = 1 - breath * 0.015;
+      // Smooth decay for one-shot pop-ins / tap bounces / queue joins
+      cv.bounceOffset += (0 - cv.bounceOffset) * Math.min(1, dt * 8);
+      cv.squashX += (1 - cv.squashX) * Math.min(1, dt * 8);
+      cv.squashY += (1 - cv.squashY) * Math.min(1, dt * 8);
+
+      // Pose hysteresis so idle <-> sing never flickers rapidly
+      if (!resting && rawEnergy >= 0.16) {
+        cv.singHoldSec = 0.42;
+      } else {
+        cv.singHoldSec = Math.max(0, cv.singHoldSec - dt);
+      }
+      const shouldSingPose = !resting && (cv.singHoldSec > 0 || rawEnergy >= 0.16);
+
+      // Role-specific smooth dance motion curves (feet planted at origin 0.5, 0.92!)
+      const intensity = resting ? 0 : Math.min(1.15, cv.smoothEnergy * 1.15) * partyMult;
+      let danceLiftY = 0;
+      let danceScaleX = 1;
+      let danceScaleY = 1;
+      let targetAngleDeg = 0;
+
+      if (intensity < 0.06) {
+        // Calm cozy breathing while resting, muted, or during silent bars
+        const breath = Math.sin(this.elapsedSec * 2.2 + cv.phaseOffset);
+        danceScaleX = 1 - breath * 0.012;
+        danceScaleY = 1 + breath * 0.018;
+      } else {
+        const danceStyle = this.stemEnvelopes.creatures?.[cv.id]?.danceStyle ?? 'lead';
+        switch (danceStyle) {
+          case 'bass': {
+            targetAngleDeg = Math.sin(beatPhase * Math.PI * 0.5) * 3.2 * intensity;
+            const hop = Math.pow(Math.max(0, Math.sin(beatPhase * Math.PI)), 1.6);
+            danceLiftY = -6.5 * hop * intensity;
+            danceScaleY = 1 + (0.035 * hop - 0.025 * (1 - hop)) * intensity;
+            danceScaleX = 1 + (-0.022 * hop + 0.02 * (1 - hop)) * intensity;
+            break;
+          }
+          case 'pup': {
+            targetAngleDeg = Math.sin(beatPhase * Math.PI) * 5.0 * intensity;
+            const pupHop = Math.sin(Math.min(1, cv.onsetPulse) * Math.PI * 0.5);
+            danceLiftY =
+              (-12 * pupHop - 3 * Math.abs(Math.sin(beatPhase * Math.PI))) *
+              Math.min(1.2, intensity + 0.2);
+            danceScaleY = 1 + 0.055 * pupHop;
+            danceScaleX = 1 - 0.035 * pupHop;
+            break;
+          }
+          case 'percussion': {
+            targetAngleDeg = Math.sin(beatPhase * Math.PI) * 3.6 * intensity;
+            const acc =
+              0.5 * Math.max(0, Math.sin(beatPhase * Math.PI)) + 0.5 * cv.onsetPulse;
+            danceLiftY = -8.0 * acc * intensity;
+            danceScaleY = 1 + 0.04 * acc * intensity;
+            danceScaleX = 1 - 0.026 * acc * intensity;
+            break;
+          }
+          case 'brass': {
+            targetAngleDeg = Math.sin(beatPhase * Math.PI * 0.5 + 0.4) * 3.0 * intensity;
+            const puff = 0.4 + 0.6 * cv.onsetPulse;
+            danceLiftY = -6.0 * puff * intensity;
+            danceScaleX = 1 + 0.038 * puff * intensity;
+            danceScaleY = 1 + 0.032 * puff * intensity;
+            break;
+          }
+          case 'harmony': {
+            targetAngleDeg =
+              Math.sin(beatPhase * Math.PI * 0.5 + cv.phaseOffset * 0.2) * 3.6 * intensity;
+            const floatWave = 0.5 + 0.5 * Math.sin(beatPhase * Math.PI * 0.5);
+            danceLiftY = -7.5 * floatWave * intensity;
+            danceScaleY = 1 + 0.028 * floatWave * intensity;
+            danceScaleX = 1 - 0.018 * floatWave * intensity;
+            break;
+          }
+          case 'lead':
+          default: {
+            targetAngleDeg = Math.sin(beatPhase * Math.PI * 0.5) * 4.0 * intensity;
+            const hop =
+              Math.pow(Math.max(0, Math.sin(beatPhase * Math.PI)), 1.35) *
+              (0.65 + 0.35 * cv.onsetPulse);
+            danceLiftY = -10.5 * hop * intensity;
+            // True squash-and-stretch (taller on jump arc, wider at cushion!)
+            danceScaleY = 1 + (0.048 * hop - 0.022 * (1 - hop)) * intensity;
+            danceScaleX = 1 + (-0.03 * hop + 0.018 * (1 - hop)) * intensity;
+            break;
+          }
+        }
+      }
+
+      // Smooth angle lerp
+      cv.currentAngleDeg += (targetAngleDeg - cv.currentAngleDeg) * Math.min(1, dt * 10);
+      cv.sprite.setAngle(cv.dragging ? 0 : cv.currentAngleDeg);
+
       const lvScale = getLevelScale(cv.level);
       const dragLift = cv.dragging ? -30 : 0;
       const dragBoost = cv.dragging ? 1.12 : cv.hovered ? 1.05 : 1.0;
 
       cv.sprite.setScale(
-        cv.baseScale * lvScale * cv.squashX * idleScaleX * dragBoost,
-        cv.baseScale * lvScale * cv.squashY * idleScaleY * dragBoost,
+        cv.baseScale * lvScale * cv.squashX * danceScaleX * dragBoost,
+        cv.baseScale * lvScale * cv.squashY * danceScaleY * dragBoost,
       );
-      cv.sprite.y = 10 + cv.bounceOffset + dragLift;
+      cv.sprite.y = 10 + danceLiftY + cv.bounceOffset + dragLift;
 
-      // Swap cleanly between idle and singing pose!
-      const shouldSingPose =
-        !resting && (cv.singTimer > 0 || energy > 0.14 || (this.dancePartyActive && isTransportPlaying));
+      // Swap cleanly between idle and singing pose with hysteresis
       const desiredKey = shouldSingPose ? `${cv.id}_sing` : `${cv.id}_idle`;
       if (cv.sprite.texture.key !== desiredKey && this.textures.exists(desiredKey)) {
         cv.sprite.setTexture(desiredKey);
@@ -1723,14 +1832,21 @@ export class IslandScene extends Phaser.Scene {
       } else {
         cv.container.setPosition(pad.x, pad.y + this.islandBobY);
         cv.container.setDepth(pad.y + 4);
-        cv.shadow.setScale(lvScale, lvScale);
+        const hopShadow = Math.max(0.82, Math.min(1.06, 1 + (danceLiftY + cv.bounceOffset) * 0.008));
+        cv.shadow.setScale(lvScale * hopShadow, lvScale * hopShadow);
         cv.shadow.setAlpha(0.28);
       }
 
       // Aura glow pulse with level & singing energy
-      const auraScale = lvScale * (1 + (shouldSingPose ? 0.08 : 0.02) * (0.5 + energy));
+      const auraScale = lvScale * (1 + (shouldSingPose ? 0.08 : 0.02) * (0.5 + cv.smoothEnergy));
       cv.aura.setScale(auraScale);
-      cv.aura.setAlpha(resting ? 0.15 : cv.level >= 2 ? 0.55 + Math.sin(this.elapsedSec * 4 + cv.phaseOffset) * 0.2 : 0.35);
+      cv.aura.setAlpha(
+        resting
+          ? 0.15
+          : cv.level >= 2
+            ? 0.55 + Math.sin(this.elapsedSec * 4 + cv.phaseOffset) * 0.2
+            : 0.35,
+      );
 
       // Gentle name pill fade on hover / drag
       const desiredLabelAlpha = cv.hovered || cv.dragging ? 1 : 0;

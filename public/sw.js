@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-singing-nico-v2';
+const CACHE_NAME = 'my-singing-nico-v3';
 
 function isHtmlContentType(response) {
   const ct = (response.headers.get('content-type') || '').toLowerCase();
